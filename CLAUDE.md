@@ -140,7 +140,13 @@ store) frees stolen horses with `!raid`'s Liberate, which always sends the horse
 *original owner*, never to the liberator. Joining the Front needs Grace (see Curse above), plus a
 redemption for anyone who ever glued or betrayed: pray at each grave you dug, then one trial
 Liberate. Signing the Glue ledger as a Front member is the betrayal; there's no hard lock. Grace from
-deeds (Liberate) ignores prayer's Grace cap (`necromancy.PRAY_GRACE_FLOOR`).
+deeds (Liberate) ignores prayer's Grace cap (`necromancy.PRAY_GRACE_FLOOR`). Front members spend
+Sugar Cubes on blessings (`blessings.py`/`front_blessings.json`), applied alongside spells in a war.
+
+**The Pasture** (`pasture.py`, room `the_pasture`): `!retire` is the alive alternative to `!glue`.
+A retired horse keeps its row with `retired_at` set and `owner_id` NULL, exactly like a glued one
+does with `glued_at`. Any query that treats an ownerless horse as a guild roster horse (racing,
+buying) must also skip `retired_at IS NOT NULL`, the way it already skips glued ones.
 
 ## All In mode (`all_in.py`/`dungeon_all_in.json`)
 

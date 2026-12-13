@@ -395,6 +395,10 @@
       {
         "room_id": "gnomish_night_market",
         "label": "\ud83c\udf44Gnomish Night Market"
+      },
+      {
+        "room_id": "the_pasture",
+        "label": "\ud83c\udf3c Out Back to the Pasture"
       }
     ],
     "commands": [
@@ -412,6 +416,41 @@
         "key": "bless",
         "kind": "none",
         "label": "\ud83c\udf6c Blessings"
+      }
+    ]
+  },
+  {
+    "id": "the_pasture",
+    "name": "🌼 The Front's Pasture",
+    "description": "Out behind the Goo's store, past a gate with a hand-painted sign that says NO GLUE, there's a meadow that goes on forever. Every horse out here is retired, spoiled rotten, and in absolutely no hurry.",
+    "background_path": "assets/pasture/pasture.png",
+    "unlock_trigger": {
+      "type": "flag_below",
+      "key": "necro:curse",
+      "value": 20
+    },
+    "locked_message": "🌼 Every horse in the pasture lifts its head at once and stares at you. Then, very slowly, they all walk to the far side of the field. Something on you smells like Greener Pastures.",
+    "exits": [
+      {
+        "room_id": "goo_store",
+        "label": "🫠 Back to the Goo's Store"
+      }
+    ],
+    "commands": [
+      {
+        "key": "pasture",
+        "kind": "none",
+        "label": "🐴 Visit the Horses"
+      },
+      {
+        "key": "treat",
+        "kind": "none",
+        "label": "🍎 Bring a Treat"
+      },
+      {
+        "key": "retire",
+        "kind": "none",
+        "label": "🌼 Retire a Horse"
       }
     ]
   },

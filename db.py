@@ -338,6 +338,12 @@ def init_db():
     # flags keyed by it) to the next foal, and the row is the graveyard the dead are raised from.
     if "glued_at" not in columns:
         conn.execute("ALTER TABLE horses ADD COLUMN glued_at TEXT")
+    # !retire -- a datetime.now().isoformat() of when the horse went to live in the Front's pasture
+    # (see retire_horse). NULL means it hasn't, which is every existing row's state. Like a glued
+    # horse it keeps its row with owner_id NULL, so it drops out of every owner-scoped query;
+    # get_guild_horses and buy_legend_horse also skip it, so it never races or goes up for sale.
+    if "retired_at" not in columns:
+        conn.execute("ALTER TABLE horses ADD COLUMN retired_at TEXT")
     # A horse's equipped cosmetics, one row per filled slot (saddle/hat) -- keyed by horse_index
     # rather than owner, since the horse (not the owner) is what's dressed up, and ownership can
     # change hands via buy_legend_horse while a cosmetic stays on. Unlike character_equipment,
@@ -1181,7 +1187,7 @@ def get_guild_horses(guild_id: int) -> dict[int, dict]:
         rows = conn.execute(
             "SELECT horse_index, is_foal, name, owner_id, speed, endurance, spirit, age, wins, places, shows, "
             "races, race_starts, last_trained, sex, coat, pending_boost_stat, injured_until FROM horses "
-            "WHERE guild_id = ? AND glued_at IS NULL",
+            "WHERE guild_id = ? AND glued_at IS NULL AND retired_at IS NULL",
             (guild_id,),
         ).fetchall()
         return {
@@ -1290,9 +1296,10 @@ def buy_legend_horse(guild_id: int, horse_index: int, user_id: int, price: int, 
         _ensure_user(conn, guild_id, user_id)
         conn.commit()
         conn.execute("BEGIN IMMEDIATE")
-        # A glued legend has owner_id NULL too, but it's dead, not for sale.
+        # A glued or retired legend has owner_id NULL too, but it's dead or retired, not for sale.
         row = conn.execute(
-            "SELECT owner_id FROM horses WHERE guild_id = ? AND horse_index = ? AND glued_at IS NULL",
+            "SELECT owner_id FROM horses WHERE guild_id = ? AND horse_index = ? AND glued_at IS NULL "
+            "AND retired_at IS NULL",
             (guild_id, horse_index),
         ).fetchone()
         if row is None or row[0] is not None:
@@ -2205,6 +2212,111 @@ def backfill_glue_covenant(covenant_key: str, joined_key: str, glue: int, marker
             _write_flag(conn, guild_id, GUILD_FLAG_USER, marker_key, 1)
         conn.commit()
         return joined
+    finally:
+        conn.close()
+
+
+def retired_by_flag(horse_index: int) -> str:
+    """At GUILD_FLAG_USER, keyed by horse: the user_id who retired it to the pasture."""
+    return f"pasture:retired_by:{horse_index}"
+
+
+def retire_horse(
+    guild_id: int, user_id: int, horse_index: int, rescue_since: int, curse_key: str, grace: int,
+    sugar_item: str | None, sugar_qty: int,
+) -> str:
+    """!retire, in one transaction: the horse leaves user_id's stable for the Front's pasture
+    (retired_at set, owner_id NULL, retired_by_flag recorded), the owner gains `grace` (Curse down,
+    no floor: a deed) and, if sugar_item is given, sugar_qty of it. Its clothes stay on: it gets to
+    keep its hat. Returns "ok", "not_owner", or "rescue_pending" (stolen recently enough that its
+    old owner can still try a rescue, same rule as glue_horse: a thief can't hide a horse here)."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT owner_id FROM horses WHERE guild_id = ? AND horse_index = ? AND glued_at IS NULL AND retired_at IS NULL",
+            (guild_id, horse_index),
+        ).fetchone()
+        if row is None or row[0] != user_id:
+            conn.rollback()
+            return "not_owner"
+        if conn.execute(
+            "SELECT 1 FROM flags WHERE guild_id = ? AND key = ? AND value >= ? LIMIT 1",
+            (guild_id, stolen_flag(horse_index), rescue_since),
+        ).fetchone():
+            conn.rollback()
+            return "rescue_pending"
+        conn.execute(
+            "UPDATE horses SET retired_at = ?, owner_id = NULL WHERE guild_id = ? AND horse_index = ?",
+            (datetime.now().isoformat(), guild_id, horse_index),
+        )
+        _write_flag(conn, guild_id, GUILD_FLAG_USER, retired_by_flag(horse_index), user_id)
+        if grace:
+            _write_flag(conn, guild_id, user_id, curse_key, _flag_value(conn, guild_id, user_id, curse_key) - grace)
+        if sugar_item and sugar_qty > 0:
+            conn.execute(
+                "INSERT INTO inventory (guild_id, user_id, item_id, qty) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(guild_id, user_id, item_id) DO UPDATE SET qty = qty + excluded.qty",
+                (guild_id, user_id, sugar_item, sugar_qty),
+            )
+        conn.commit()
+        return "ok"
+    finally:
+        conn.close()
+
+
+def get_retired_horses(guild_id: int) -> list[dict]:
+    """Every horse living in the pasture, longest-retired first: {"horse_index", "name", "is_foal",
+    "coat", "sex", "age", "wins", "retired_at", "retired_by"} (retired_by None if unknown)."""
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT horse_index, name, is_foal, coat, sex, age, wins, retired_at FROM horses "
+            "WHERE guild_id = ? AND retired_at IS NOT NULL ORDER BY retired_at",
+            (guild_id,),
+        ).fetchall()
+        return [
+            {
+                "horse_index": i, "name": name, "is_foal": bool(is_foal), "coat": coat, "sex": sex, "age": age,
+                "wins": wins, "retired_at": retired_at,
+                "retired_by": _flag_value(conn, guild_id, GUILD_FLAG_USER, retired_by_flag(i)) or None,
+            }
+            for i, name, is_foal, coat, sex, age, wins, retired_at in rows
+        ]
+    finally:
+        conn.close()
+
+
+def give_treat(
+    guild_id: int, user_id: int, horse_index: int, *, now: int, cooldown_seconds: int, last_key: str,
+    treats_key: str, curse_key: str, grace: int, grace_cap: int,
+) -> tuple[str, int, int]:
+    """!treat, in one transaction: once per cooldown per player, one retiree gets a treat
+    (treats_key at GUILD_FLAG_USER counts them), and the player gains `grace` Grace, but only up to
+    Grace grace_cap (never pulling someone deeper back up). Returns (status, treats, curse_change):
+    ("ok", n, change), ("cooldown", seconds_left, 0) or ("no_horse", 0, 0)."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        last = _flag_value(conn, guild_id, user_id, last_key)
+        if last and now - last < cooldown_seconds:
+            conn.rollback()
+            return "cooldown", cooldown_seconds - (now - last), 0
+        if not conn.execute(
+            "SELECT 1 FROM horses WHERE guild_id = ? AND horse_index = ? AND retired_at IS NOT NULL",
+            (guild_id, horse_index),
+        ).fetchone():
+            conn.rollback()
+            return "no_horse", 0, 0
+        treats = _flag_value(conn, guild_id, GUILD_FLAG_USER, treats_key) + 1
+        _write_flag(conn, guild_id, GUILD_FLAG_USER, treats_key, treats)
+        _write_flag(conn, guild_id, user_id, last_key, now)
+        curse = _flag_value(conn, guild_id, user_id, curse_key)
+        new_curse = min(curse, max(-grace_cap, curse - grace))
+        if new_curse != curse:
+            _write_flag(conn, guild_id, user_id, curse_key, new_curse)
+        conn.commit()
+        return "ok", treats, new_curse - curse
     finally:
         conn.close()
 

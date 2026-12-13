@@ -73,6 +73,8 @@ import necro_view
 import necromancy
 import covenants
 import blessings
+import pasture
+import pasture_render
 import npcs
 import quests
 import ranch_view
@@ -154,7 +156,7 @@ HELP_CATEGORIES = [
     ("🐎 Horse Racing", ["horserace", "horses", "stable", "buyhorse", "buyfoal", "renamehorse", "train", "trainall", "facility", "boost", "horseequip", "givehorse"]),
     ("⚔️ War", ["war", "raid", "sentry", "pvp"]),
     ("🪦 Greener Pastures", ["graveyard", "pray", "initiate", "glue", "cast"]),
-    ("🐴 The Front", ["enlist", "bless"]),
+    ("🐴 The Front", ["enlist", "bless", "retire", "pasture", "treat"]),
     ("🗡️ Dungeon", ["class", "skills", "combathelp", "delve", "inn", "inventory", "equipment", "craft", "smash", "journal"]),
     ("☢️ Mane-hay-tan Project", ["manhattan", "donate", "launch"]),
     ("🏆 Achievements", ["achievements"]),
@@ -3453,6 +3455,192 @@ async def _bless(ctx, blessing_id: str):
     )
 
 
+@bot.command(name="retire", brief="Send an old horse to live out its days in the Front's pasture.")
+async def retire_cmd(ctx, number: int = None):
+    """Retire one of your horses to the pasture behind the Goo's store: !retire <number>, or plain
+    !retire to pick. It leaves your stable for good and never races again, but it's alive and
+    happy, and anyone can visit."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, pasture.ROOM_ID):
+        await ctx.send(rooms.locked_message(pasture.ROOM_ID))
+        return
+    if number is None:
+        owned = await asyncio.to_thread(db.get_ranch_horses, guild_id, user_id)
+        if not owned:
+            await ctx.send("You don't have any horses to retire.")
+            return
+        await ctx.send(
+            "🌼 Which horse has earned a quiet life in the flowers?",
+            view=ranch_view.build_horse_picker(owned, _retire_prompt, placeholder="Choose a horse to retire..."),
+        )
+        return
+    await _retire_prompt(ctx, number - 1)
+
+
+async def _retire_prompt(ctx, horse_index: int):
+    owned = await asyncio.to_thread(db.get_ranch_horses, ctx.guild.id, ctx.author.id)
+    horse = next((h for h in owned if h["horse_index"] == horse_index), None)
+    if horse is None:
+        await ctx.send("That horse isn't yours. See `!stable` for your horses' numbers.")
+        return
+    legend = "\n🏇 **This is a legend.** It will never race again, for anyone." if not horse["is_foal"] else ""
+
+    async def confirm(confirm_ctx):
+        await _retire_horse(confirm_ctx, horse_index)
+
+    await ctx.send(
+        f"🌼 **{horse['name']}** will leave your stable for good and go live in the Front's pasture. It'll never "
+        f"race again, but it'll have all the flowers it can eat, and you can visit whenever you like.{legend}",
+        view=necro_view.build_confirm(
+            ctx.author.id, confirm, "Send it to the pasture", "🌼", "Not yet",
+            f"**{horse['name']}** stays home for now. It doesn't seem to mind.", "That isn't your horse.",
+        ),
+    )
+
+
+async def _retire_horse(ctx, horse_index: int):
+    guild_id, user_id, name = ctx.guild.id, ctx.author.id, ctx.author.display_name
+    if not await quests.room_unlocked(guild_id, user_id, pasture.ROOM_ID):
+        await ctx.send(rooms.locked_message(pasture.ROOM_ID))
+        return
+    owned = await asyncio.to_thread(db.get_ranch_horses, guild_id, user_id)
+    horse = next((h for h in owned if h["horse_index"] == horse_index), None)
+    if horse is None:
+        await ctx.send("That horse isn't yours anymore.")
+        return
+    front = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) == covenants.FRONT
+    status = await asyncio.to_thread(
+        db.retire_horse, guild_id, user_id, horse_index, int(time.time()) - war.RESCUE_WINDOW_SECONDS,
+        necromancy.CURSE_FLAG, pasture.RETIRE_GRACE, blessings.SUGAR_ITEM if front else None, pasture.RETIRE_SUGAR,
+    )
+    if status == "not_owner":
+        await ctx.send("That horse isn't yours anymore.")
+        return
+    if status == "rescue_pending":
+        await ctx.send(
+            f"🌼 The Goo checks a little slime ledger and frowns. Someone's still looking for **{horse['name']}**. "
+            f"The pasture won't take a horse while its old owner might still come for it."
+        )
+        return
+    lines = [
+        f"🌼 {name} walks **{horse['name']}** out to the pasture. It takes one look at the flowers, one look "
+        f"back at you, and trots off without a second glance. That's how you know it's happy.",
+        await _curse_line(guild_id, user_id, -pasture.RETIRE_GRACE),
+    ]
+    if front:
+        lines.append(f"{_sugar_text(pasture.RETIRE_SUGAR)} from the Front, for doing right by an old friend.")
+    lines.append("Visit any time with `!pasture`, and maybe bring a treat (`!treat`).")
+    await ctx.send("\n".join(lines))
+    await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["pasture_retire"])
+
+
+async def _retiree_treats(guild_id: int, retirees: list[dict]) -> dict[int, int]:
+    flags = await asyncio.to_thread(
+        db.get_flags, guild_id, db.GUILD_FLAG_USER, [pasture.treats_flag(r["horse_index"]) for r in retirees],
+    )
+    return {r["horse_index"]: flags[pasture.treats_flag(r["horse_index"])] for r in retirees}
+
+
+@bot.command(name="pasture", brief="Visit the retired horses in the Front's pasture.")
+async def pasture_cmd(ctx):
+    """See every horse living in the Front's pasture, yours first, and how each one is doing."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, pasture.ROOM_ID):
+        await ctx.send(rooms.locked_message(pasture.ROOM_ID))
+        return
+    retirees = await asyncio.to_thread(db.get_retired_horses, guild_id)
+    if not retirees:
+        await ctx.send("🌼 The pasture is empty. Just flowers, as far as the eye can see, waiting. (`!retire`)")
+        return
+    treats = await _retiree_treats(guild_id, retirees)
+    clothes = await asyncio.to_thread(db.get_guild_horse_clothes, guild_id)
+    ordered = sorted(retirees, key=lambda r: (r["retired_by"] != user_id, r["retired_at"] or ""))
+    lines = []
+    for r in ordered[:15]:
+        who = f"formerly of {_member_name(ctx.guild, r['retired_by'])}'s stable" if r["retired_by"] else "nobody remembers whose"
+        lines.append(
+            f"🐴 **{r['name']}** ({who}, 🍎 {treats[r['horse_index']]}) "
+            f"{pasture.mood(r, treats[r['horse_index']], retirees)}"
+        )
+    if len(ordered) > 15:
+        lines.append(f"...and {len(ordered) - 15} more, somewhere out in the flowers.")
+    embed = discord.Embed(
+        title="🌼 The Front's Pasture",
+        description="\n".join(lines)[:4000],
+        color=discord.Color.green(),
+    )
+    embed.set_footer(text=f"{len(retirees)} retired horse{'s' if len(retirees) != 1 else ''} · !treat once a day")
+    buf = await asyncio.to_thread(pasture_render.render_pasture, retirees, clothes, user_id)
+    if buf is None:
+        await ctx.send(embed=embed)
+        return
+    embed.set_image(url="attachment://pasture.png")
+    await ctx.send(embed=embed, file=discord.File(buf, filename="pasture.png"))
+
+
+@bot.command(name="treat", brief="Bring a retired horse a treat, once a day.")
+async def treat_cmd(ctx):
+    """Give any horse in the Front's pasture a treat, once a day. The more it's spoiled, the more of a
+    character it becomes."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, pasture.ROOM_ID):
+        await ctx.send(rooms.locked_message(pasture.ROOM_ID))
+        return
+    last = await asyncio.to_thread(db.get_flag, guild_id, user_id, pasture.TREAT_LAST_FLAG)
+    now = int(time.time())
+    if last and now - last < pasture.TREAT_COOLDOWN_SECONDS:
+        await ctx.send(f"🍎 You're out of treats for today. More {_in_seconds(pasture.TREAT_COOLDOWN_SECONDS - (now - last))}.")
+        return
+    retirees = await asyncio.to_thread(db.get_retired_horses, guild_id)
+    if not retirees:
+        await ctx.send("🌼 There's nobody in the pasture to spoil yet. (`!retire`)")
+        return
+    if len(retirees) == 1:
+        await _give_treat(ctx, retirees[0]["horse_index"])
+        return
+    treats = await _retiree_treats(guild_id, retirees)
+    ordered = sorted(retirees, key=lambda r: (r["retired_by"] != user_id, r["retired_at"] or ""))[:25]
+    entries = [
+        (r["horse_index"], r["name"], f"🍎 {treats[r['horse_index']]} treats · retired by {_member_name(ctx.guild, r['retired_by'])}")
+        for r in ordered
+    ]
+    await ctx.send(
+        "🍎 Who gets a treat today?",
+        view=necro_view.build_grave_picker(
+            user_id, entries, _give_treat, "Choose who gets a treat...", emoji="🍎",
+            reject_message="Bring your own treats.",
+        ),
+    )
+
+
+async def _give_treat(ctx, horse_index: int):
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    status, extra, change = await asyncio.to_thread(
+        db.give_treat, guild_id, user_id, horse_index, now=int(time.time()),
+        cooldown_seconds=pasture.TREAT_COOLDOWN_SECONDS, last_key=pasture.TREAT_LAST_FLAG,
+        treats_key=pasture.treats_flag(horse_index), curse_key=necromancy.CURSE_FLAG,
+        grace=pasture.TREAT_GRACE, grace_cap=pasture.TREAT_GRACE_CAP,
+    )
+    if status == "cooldown":
+        await ctx.send(f"🍎 You're out of treats for today. More {_in_seconds(extra)}.")
+        return
+    if status == "no_horse":
+        await ctx.send("That horse wandered off somewhere. Try `!treat` again.")
+        return
+    retirees = await asyncio.to_thread(db.get_retired_horses, guild_id)
+    horse = next((r for r in retirees if r["horse_index"] == horse_index), None)
+    name = horse["name"] if horse else "the horse"
+    lines = [f"🍎 {pasture.treat_reaction(name)} ({extra} treat{'s' if extra != 1 else ''} so far)"]
+    if horse is not None and extra == pasture.FRIEND_TREATS:
+        friend = pasture.best_friend(horse_index, retirees)
+        if friend is not None:
+            lines.append(f"💛 **{name}** has made a best friend: **{friend['name']}**. They're inseparable now.")
+    if change:
+        lines.append(await _curse_line(guild_id, user_id, change))
+    await ctx.send("\n".join(lines))
+    await achievements.try_award_many(ctx.send, guild_id, user_id, ctx.author.display_name, ["pasture_treat"])
+
+
 @bot.command(name="glue", aliases=["laytorest"], brief="Lay one of your horses to rest for Ectoglue. Permanent.")
 async def glue_cmd(ctx, number: int = None):
     """Lay one of your horses to rest at Greener Pastures: !glue <number>, or plain !glue to pick
@@ -4288,6 +4476,9 @@ room_commands.COMMANDS.update({
     "initiate": initiate_cmd.callback,
     "enlist": enlist_cmd.callback,
     "bless": bless_cmd.callback,
+    "retire": retire_cmd.callback,
+    "pasture": pasture_cmd.callback,
+    "treat": treat_cmd.callback,
     "glue": glue_cmd.callback,
     "cast": cast_cmd.callback,
     "graveyard": graveyard_cmd.callback,
