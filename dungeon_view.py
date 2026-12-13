@@ -2410,9 +2410,10 @@ async def _award_kill(
 
     eligible_drops = [
         drop for drop in monster.get("drops", [])
-        # All In drops gear only: materials/consumables/housing/quest-item drops are noise at the
-        # level cap, and gear is the whole point of the mode.
-        if (not all_in_tier or drop["kind"] == "equipment")
+        # All In drops gear and quest items only: materials/consumables/housing drops are noise at
+        # the level cap and gear is the whole point of the mode, but quest items (story drops like
+        # the Sauce-Stained Pages) shouldn't lock a storyline out of the mode players live in.
+        if (not all_in_tier or drop["kind"] in ("equipment", "quest_item"))
         and (
             drop.get("requires") is None
             or await quests.trigger_satisfied(guild_id, actor.user_id, drop["requires"])
