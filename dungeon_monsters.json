@@ -1201,7 +1201,7 @@
       {
         "kind": "quest_item",
         "item_id": "sauce_stained_page_1",
-        "chance": 0.08,
+        "chance": 0.04,
         "once": true
       }
     ],
@@ -1262,7 +1262,7 @@
       {
         "kind": "quest_item",
         "item_id": "sauce_stained_page_2",
-        "chance": 0.08,
+        "chance": 0.1,
         "once": true
       }
     ],
@@ -1424,7 +1424,7 @@
       {
         "kind": "quest_item",
         "item_id": "sauce_stained_page_4",
-        "chance": 0.25,
+        "chance": 0.1,
         "once": true
       }
     ],
