@@ -1714,6 +1714,16 @@ CONTENT_TYPES = {
                 "hint": f"optional tilt in degrees, -{wall_posters.MAX_ANGLE} to {wall_posters.MAX_ANGLE} "
                         "(positive leans left). Drawn under the room's NPCs",
             },
+            {
+                "name": "wobble", "type": "float", "required": False, "min": 0, "group": "Placement",
+                "hint": f"optional random extra tilt each view, up to this many degrees either way "
+                        f"(blank = {wall_posters.DEFAULT_WOBBLE}, 0 = always hangs at exactly angle)",
+            },
+            {
+                "name": "skew", "type": "float", "required": False, "min": 0, "group": "Placement",
+                "hint": f"optional random lean each view, up to this much either way, 0-{wall_posters.MAX_SKEW} "
+                        f"(0.1 = leans 1 pixel per 10; blank = {wall_posters.DEFAULT_SKEW}, 0 = never skewed)",
+            },
         ],
     },
     "milf_blessings": {

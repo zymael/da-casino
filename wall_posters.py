@@ -1,8 +1,8 @@
 """Wall posters: art that now and then turns up stuck to a room's wall (wall_posters.json).
 
 One entry is one spot on one room's wall: which image, where its top-left corner lands on the
-640x480 banner, how tall it is there, a slight tilt, and the chance it's up on any given view.
-Every spot rolls on its own, so a room with two spots can show neither, one, or both. Event
+640x480 banner, how tall it is there, a slight tilt (plus a random wobble and skew each view),
+and the chance it's up on any given view. Every spot rolls on its own, so a room with two spots can show neither, one, or both. Event
 art (the MILF's "Join MILF" flyers) is switched off by unticking `enabled`, not by deleting
 the spots, so the next run of the event is one checkbox away.
 
@@ -20,6 +20,12 @@ _POSTERS_PATH = os.path.join(os.path.dirname(__file__), "wall_posters.json")
 # Banners are 640x480; a spot has to sit at least partly on it.
 BANNER_SIZE = (640, 480)
 MAX_ANGLE = 30
+# Every view re-rolls a little tilt and skew on top of the spot's own angle, so a poster never hangs
+# quite the same way twice. A spot can set its own `wobble` (degrees either way) and `skew`
+# (shear either way, 0.1 = leans 1 pixel per 10); 0 turns either off.
+DEFAULT_WOBBLE = 4
+DEFAULT_SKEW = 0.08
+MAX_SKEW = 0.4
 
 
 def _load(path: str = _POSTERS_PATH) -> dict[str, dict]:
@@ -51,6 +57,12 @@ def _load(path: str = _POSTERS_PATH) -> dict[str, dict]:
         angle = entry.get("angle", 0)
         if not isinstance(angle, (int, float)) or abs(angle) > MAX_ANGLE:
             raise ValueError(f"wall_posters.json: {poster_id!r} angle must be -{MAX_ANGLE} to {MAX_ANGLE}")
+        wobble = entry.get("wobble", DEFAULT_WOBBLE)
+        if not isinstance(wobble, (int, float)) or not 0 <= wobble <= MAX_ANGLE:
+            raise ValueError(f"wall_posters.json: {poster_id!r} wobble must be 0 to {MAX_ANGLE}")
+        skew = entry.get("skew", DEFAULT_SKEW)
+        if not isinstance(skew, (int, float)) or not 0 <= skew <= MAX_SKEW:
+            raise ValueError(f"wall_posters.json: {poster_id!r} skew must be 0 to {MAX_SKEW}")
         if not isinstance(entry.get("enabled", True), bool):
             raise ValueError(f"wall_posters.json: {poster_id!r} enabled must be true/false")
         posters[poster_id] = entry

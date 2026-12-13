@@ -9,10 +9,13 @@ logic were otherwise identical.
 """
 
 import io
+import math
 import random
 import textwrap
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, ImageFont
+
+import wall_posters
 
 _FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _BUBBLE_FONT = ImageFont.truetype(_FONT_PATH, 13)
@@ -137,9 +140,29 @@ def _composite_ghost(base: Image.Image, ghost_path: str) -> Image.Image:
     return Image.alpha_composite(base, layer)
 
 
+def _skew(art: Image.Image, shear_x: float, shear_y: float) -> Image.Image:
+    """Shears the art (x leans by shear_x per pixel of height, y by shear_y per pixel of width),
+    growing the canvas so nothing is cut off."""
+    w, h = art.size
+    corners = [(0, 0), (w, 0), (0, h), (w, h)]
+    xs = [x + shear_x * y for x, y in corners]
+    ys = [y + shear_y * x for x, y in corners]
+    left, top = min(xs), min(ys)
+    size = (math.ceil(max(xs) - left), math.ceil(max(ys) - top))
+    # Image.transform wants the inverse: for each output pixel, where it came from in the art.
+    det = 1 - shear_x * shear_y
+    matrix = (
+        1 / det, -shear_x / det, (left - shear_x * top) / det,
+        -shear_y / det, 1 / det, (top - shear_y * left) / det,
+    )
+    return art.transform(size, Image.AFFINE, matrix, resample=Image.BICUBIC)
+
+
 def _composite_poster(base: Image.Image, poster: dict) -> None:
     """Sticks one wall_posters.json spot onto the banner in place: the art trimmed to what's
-    actually drawn, scaled to the spot's height, tilted by its angle, top-left at (x, y)."""
+    actually drawn and scaled to the spot's height, then skewed and tilted by a fresh random
+    amount each view (within the spot's skew/wobble) so it never hangs quite the same way twice.
+    It stays centered where its untilted self would sit with its top-left at (x, y)."""
     art = Image.open(poster["image_path"]).convert("RGBA")
     bbox = art.getbbox()
     if bbox:
@@ -147,12 +170,18 @@ def _composite_poster(base: Image.Image, poster: dict) -> None:
     height = poster["height"]
     width = max(1, round(art.width * height / art.height))
     art = art.resize((width, height), Image.LANCZOS)
-    if poster.get("angle"):
-        art = art.rotate(poster["angle"], resample=Image.BICUBIC, expand=True)
+    center = (poster["x"] + width / 2, poster["y"] + height / 2)
+    skew = poster.get("skew", wall_posters.DEFAULT_SKEW)
+    if skew:
+        art = _skew(art, random.uniform(-skew, skew), random.uniform(-skew, skew))
+    wobble = poster.get("wobble", wall_posters.DEFAULT_WOBBLE)
+    angle = poster.get("angle", 0) + random.uniform(-wobble, wobble)
+    if angle:
+        art = art.rotate(angle, resample=Image.BICUBIC, expand=True)
     # Pasted onto an empty layer, since alpha_composite refuses a source that runs off the edge
     # (a poster hanging half out of frame is fine).
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    layer.paste(art, (poster["x"], poster["y"]))
+    layer.paste(art, (round(center[0] - art.width / 2), round(center[1] - art.height / 2)))
     base.alpha_composite(layer)
 
 
