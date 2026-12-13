@@ -87,7 +87,8 @@ command grows the smarts instead.
 
 Every room — id, name, optional flavor `description`, `background_path`, `exits` (`[{room_id,
 label}]`), `commands` (`[{key, kind, label, const_args?, modal_title?, input_label?,
-closes_hub?}]`), optional `specialization` — is a `rooms.json` entry, editable through the admin
+closes_hub?, private?}]`; `private` makes that button's replies ephemeral, only
+the clicker sees them, via `hub_ui.InteractionContext`), optional `specialization` — is a `rooms.json` entry, editable through the admin
 panel exactly like every other content type. `room_view.py`'s `RoomView`/`build_room_display` are
 the *only* room-rendering code left — one generic implementation for every room, not one class per
 hub. `RoomExitButton` handles all navigation uniformly (any room can reach any other room it has an
