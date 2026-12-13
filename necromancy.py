@@ -133,17 +133,24 @@ LUCK_FIELDS = ("burn_enemy_luck", "burn_own_luck")
 _SIGNED_FIELDS = war.SPELL_EFFECTS  # may be negative: a spell's price
 _UNSIGNED_FIELDS = (SUMMON_FIELD, OFFERING_FIELD, *LUCK_FIELDS)
 
-# Curse: every cast adds the spell's "curse" to the caster's CURSE_FLAG; a spell can't be cast below
-# its "curse_required"; gluing a horse adds GLUE_CURSE (more for a legend, most for a horse that gave
-# nothing); each prayer lifts PRAY_CURSE_RELIEF (never below 0). It's a plain flag, so other content
-# can gate on it with flag_at_least / flag_below -- e.g. the Goo's pet store won't let you in at
-# Curse 20+ (rooms.json). CURSE_TITLES are (minimum curse, title), lowest first.
+# Curse is one signed axis: above 0 is Curse, below 0 is Grace (the same flag, negated -- Grace 7
+# is CURSE_FLAG -7). Every cast adds the spell's "curse"; a spell can't be cast below its
+# "curse_required"; gluing a horse adds GLUE_CURSE (more for a legend, most for a horse that gave
+# nothing); each prayer lifts PRAY_CURSE_RELIEF, or PRAY_OWN_GRAVE_RELIEF at a grave you dug
+# yourself. Prayer can carry you past 0 into Grace, but only down to PRAY_GRACE_FLOOR: deeper Grace
+# has to be earned with deeds, and a prayer never pulls someone already deeper back up. It's a plain
+# flag, so content gates on it with flag_at_least / flag_below -- the Goo's pet store won't let you
+# in at Curse 20+ (rooms.json); "Grace N or more" is flag_below CURSE_FLAG -(N-1).
+# CURSE_TITLES / GRACE_TITLES are (minimum, title), lowest first; between them you're "Untouched".
 CURSE_FLAG = "necro:curse"
 GLUE_CURSE = 3
 GLUE_LEGEND_CURSE = 8
 GLUE_NOTHING_CURSE = 10
 PRAY_CURSE_RELIEF = 1
+PRAY_OWN_GRAVE_RELIEF = 3
+PRAY_GRACE_FLOOR = 15
 CURSE_TITLES = ((0, "Untouched"), (10, "Tainted"), (20, "Cursed"), (35, "Damned"), (50, "Abomination"))
+GRACE_TITLES = ((5, "Kind"), (15, "Gentle"), (30, "Beloved"), (50, "Patron Saint of Horses"))
 
 # Da Alpha: on a full moon, a delve started by anyone Tainted or worse has alpha_chance(curse) of
 # being replaced by ALPHA_DELVE_ID: a sliver at ALPHA_MIN_CURSE (Tainted), ramping linearly up to
@@ -171,7 +178,39 @@ def alpha_chance(curse: int) -> float:
 
 
 def curse_title(curse: int) -> str:
-    return next(title for minimum, title in reversed(CURSE_TITLES) if curse >= minimum)
+    """The title for any point on the axis: a Grace title below 0, else a Curse one."""
+    grace = -curse
+    for minimum, title in reversed(GRACE_TITLES):
+        if grace >= minimum:
+            return title
+    return next(title for minimum, title in reversed(CURSE_TITLES) if max(0, curse) >= minimum)
+
+
+def standing(curse: int) -> str:
+    """'Curse 12: Tainted', 'Grace 7: Kind', or '0: Untouched' -- how the axis reads to a player."""
+    if curse > 0:
+        return f"Curse {curse}: {curse_title(curse)}"
+    if curse < 0:
+        return f"Grace {-curse}: {curse_title(curse)}"
+    return f"0: {curse_title(0)}"
+
+
+def standing_emoji(curse: int) -> str:
+    return "🕊️" if curse < 0 else "🩸"
+
+
+def standing_change_line(curse: int, change: int) -> str:
+    """'Your Curse deepens (+3, now Curse 12: Tainted)' / 'Your Grace grows (...)' after something
+    moved the axis by `change` (in Curse terms), landing at `curse`. The number shown is in the
+    terms of the side you land on, so a prayer reads 'Grace grows (+1)', not '(-1)'."""
+    if curse < 0:
+        verb = "Your Grace grows" if change < 0 else "Your Grace fades"
+        change = -change
+    elif curse > 0:
+        verb = "Your Curse deepens" if change > 0 else "Your Curse lifts a little"
+    else:
+        verb = "Your Curse lifts. You're back to nothing" if change < 0 else "Your Grace is spent"
+    return f"{standing_emoji(curse)} {verb} ({change:+d}, now **{standing(curse)}**)."
 
 
 def glue_curse(item_id: str | None, is_legend: bool) -> int:
@@ -269,6 +308,9 @@ def cast_last_flag(spell_id: str) -> str:
 PRAY_COOLDOWN_SECONDS = 24 * 3600
 PEACE_SECONDS = 24 * 3600
 PRAY_LAST_FLAG = "necro:pray:last"  # on the praying player's row: unix time of their last prayer
+# The cap on how far one prayer moves you (see CURSE_FLAG's notes): pass as db.pray_at_grave's
+# curse_floor. It's the Curse value, so Grace PRAY_GRACE_FLOOR.
+PRAY_CURSE_FLOOR = -PRAY_GRACE_FLOOR
 
 
 def prayers_flag(horse_index: int) -> str:

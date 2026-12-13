@@ -462,7 +462,10 @@ async def stats_cmd(ctx, member: discord.Member = None):
     embed.add_field(name="Balance", value=f"{balance} {currency}", inline=True)
     embed.add_field(name="⚡ Energy", value=f"{energy}/{db.ENERGY_CAP}", inline=True)
     embed.add_field(name="🍀 Luck", value=str(luck), inline=True)
-    embed.add_field(name="🩸 Curse", value=f"{curse}: {necromancy.curse_title(curse)}", inline=True)
+    embed.add_field(
+        name=f"{necromancy.standing_emoji(curse)} {'Grace' if curse < 0 else 'Curse'}",
+        value=f"{abs(curse)}: {necromancy.curse_title(curse)}", inline=True,
+    )
     embed.add_field(name="⚔️ Duel Rating", value=str(duel_rating), inline=True)
     embed.add_field(name="🍕 Pizzas Bought", value=str(pizzas_bought), inline=True)
     embed.add_field(name="🏆 Achievements", value=f"{achievement_count} unlocked", inline=True)
@@ -2953,10 +2956,9 @@ async def _glue_horse(ctx, horse_index: int):
 
 
 async def _curse_line(guild_id: int, user_id: int, change: int) -> str:
-    """'Your Curse deepens/lifts (+N, now X: Title)' after something moved it."""
+    """'Your Curse deepens (+N, now Curse X: Title)' / 'Your Grace grows (...)' after something moved it."""
     curse = await asyncio.to_thread(db.get_flag, guild_id, user_id, necromancy.CURSE_FLAG)
-    verb = "deepens" if change > 0 else "lifts a little"
-    return f"🩸 Your Curse {verb} ({change:+d}, now **{curse}: {necromancy.curse_title(curse)}**)."
+    return necromancy.standing_change_line(curse, change)
 
 
 @bot.command(name="glue", aliases=["laytorest"], brief="Lay one of your horses to rest for Ectoglue. Permanent.")
@@ -3047,7 +3049,7 @@ async def graveyard_cmd(ctx):
     await ctx.send("\n".join(lines))
 
 
-@bot.command(name="pray", brief="Pray at a grave once a day. Lifts your Curse.")
+@bot.command(name="pray", brief="Pray at a grave once a day. Lifts your Curse, then builds Grace.")
 async def pray_cmd(ctx):
     """Pray at a grave in the Horse Graveyard, once a day. A grave someone has prayed at rests in
     peace for a day: nobody can raise its ghost."""
@@ -3084,12 +3086,13 @@ async def pray_cmd(ctx):
 
 async def _pray_at(ctx, horse_index: int):
     guild_id, user_id = ctx.guild.id, ctx.author.id
-    status, extra = await asyncio.to_thread(
+    status, extra, curse_change = await asyncio.to_thread(
         db.pray_at_grave, guild_id, user_id, horse_index,
         now=int(time.time()), cooldown_seconds=necromancy.PRAY_COOLDOWN_SECONDS,
         peace_seconds=necromancy.PEACE_SECONDS, last_key=necromancy.PRAY_LAST_FLAG,
         prayers_key=necromancy.prayers_flag(horse_index), peace_key=necromancy.peace_flag(horse_index),
         curse_key=necromancy.CURSE_FLAG, curse_relief=necromancy.PRAY_CURSE_RELIEF,
+        own_grave_relief=necromancy.PRAY_OWN_GRAVE_RELIEF, curse_floor=necromancy.PRAY_CURSE_FLOOR,
     )
     if status == "cooldown":
         await ctx.send(f"🕯️ You've already prayed today. You can pray again {_in_seconds(extra)}.")
@@ -3110,9 +3113,15 @@ async def _pray_at(ctx, horse_index: int):
     else:
         rest = f"**{name}** rests in peace. Nobody can raise it for the next {necromancy.PEACE_SECONDS // 3600} hours."
     lines = [f"🕯️ {ctx.author.display_name} lights a candle at **{name}**'s grave ({extra} {plural} so far). {rest}"]
-    curse = await asyncio.to_thread(db.get_flag, guild_id, user_id, necromancy.CURSE_FLAG)
-    if curse:
-        lines.append(f"🩸 Your Curse lifts a little (now **{curse}: {necromancy.curse_title(curse)}**).")
+    if horse and horse["glued_by"] == user_id:
+        lines.append(f"You brought **{name}** here yourself. This one takes longer to say, and it counts for more.")
+    if curse_change:
+        lines.append(await _curse_line(guild_id, user_id, curse_change))
+    else:
+        lines.append(
+            "🕊️ The candle burns, but your Grace doesn't move. A prayer can only take you so far. "
+            "The rest has to be earned out there."
+        )
     await ctx.send("\n".join(lines))
     await achievements.try_award_many(ctx.send, guild_id, user_id, ctx.author.display_name, ["necro_pray"])
 
@@ -3133,7 +3142,7 @@ async def cast_cmd(ctx, spell_id: str = None):
     ready = necromancy.prepared_spells(flags, now)
     graveyard = {h["horse_index"]: h for h in await asyncio.to_thread(db.get_glued_horses, guild_id)}
     curse = await asyncio.to_thread(db.get_flag, guild_id, user_id, necromancy.CURSE_FLAG)
-    lines = [f"🩸 Your Curse: **{curse}: {necromancy.curse_title(curse)}**"]
+    lines = [f"{necromancy.standing_emoji(curse)} You stand at **{necromancy.standing(curse)}**"]
     lines.append("🕯️ **Prepared for your next war:**" if ready else "🕯️ Nothing prepared yet.")
     for p in ready:
         expires = flags[necromancy.prepared_flag(p.spell["id"])]
@@ -3304,7 +3313,7 @@ def _too_pure_message(spell: dict, curse: int) -> str:
     required = spell["curse_required"]
     return (
         f"{spell['emoji']} **{spell['name']}** will not answer you. You are not wicked enough yet: it wants "
-        f"Curse {required} ({necromancy.curse_title(required)}), and you're at {curse}."
+        f"Curse {required} ({necromancy.curse_title(required)}), and you're at {necromancy.standing(curse)}."
     )
 
 

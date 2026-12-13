@@ -2196,35 +2196,44 @@ def burn_luck(guild_id: int, user_id: int, amount: int) -> int:
 def pray_at_grave(
     guild_id: int, user_id: int, horse_index: int, *, now: int, cooldown_seconds: int, peace_seconds: int,
     last_key: str, prayers_key: str, peace_key: str, curse_key: str | None = None, curse_relief: int = 0,
-) -> tuple[str, int]:
+    own_grave_relief: int = 0, curse_floor: int = 0,
+) -> tuple[str, int, int]:
     """!pray, in one transaction: checks the player's prayer cooldown (last_key, on their row) and
     that horse_index really is a grave, then adds a prayer (prayers_key), puts the grave at peace
     until now + peace_seconds (peace_key) -- both at GUILD_FLAG_USER, see necromancy.prayers_flag /
-    peace_flag -- and lifts curse_relief off the player's Curse (curse_key, never below 0). Returns
-    (status, extra): ("ok", new_prayer_count), ("cooldown", seconds_left) or ("no_grave", 0)."""
+    peace_flag -- and lifts curse_relief off the player's Curse (curse_key), or own_grave_relief if
+    they glued this horse themselves (glued_from_flag). A prayer can't take the Curse below
+    curse_floor, and never raises one already under it. Returns (status, extra, curse_change):
+    ("ok", new_prayer_count, change), ("cooldown", seconds_left, 0) or ("no_grave", 0, 0)."""
     conn = _connect()
     try:
         conn.execute("BEGIN IMMEDIATE")
         last = _flag_value(conn, guild_id, user_id, last_key)
         if last and now - last < cooldown_seconds:
             conn.rollback()
-            return "cooldown", cooldown_seconds - (now - last)
+            return "cooldown", cooldown_seconds - (now - last), 0
         grave = conn.execute(
             "SELECT 1 FROM horses WHERE guild_id = ? AND horse_index = ? AND glued_at IS NOT NULL",
             (guild_id, horse_index),
         ).fetchone()
         if not grave:
             conn.rollback()
-            return "no_grave", 0
+            return "no_grave", 0, 0
         count = _flag_value(conn, guild_id, GUILD_FLAG_USER, prayers_key) + 1
         _write_flag(conn, guild_id, GUILD_FLAG_USER, prayers_key, count)
         _write_flag(conn, guild_id, GUILD_FLAG_USER, peace_key, now + peace_seconds)
         _write_flag(conn, guild_id, user_id, last_key, now)
-        if curse_key and curse_relief:
+        change = 0
+        if curse_key:
+            own = _flag_value(conn, guild_id, GUILD_FLAG_USER, glued_from_flag(horse_index)) == user_id
+            relief = own_grave_relief if own and own_grave_relief else curse_relief
             curse = _flag_value(conn, guild_id, user_id, curse_key)
-            _write_flag(conn, guild_id, user_id, curse_key, max(0, curse - curse_relief))
+            new_curse = min(curse, max(curse_floor, curse - relief))
+            change = new_curse - curse
+            if change:
+                _write_flag(conn, guild_id, user_id, curse_key, new_curse)
         conn.commit()
-        return "ok", count
+        return "ok", count, change
     finally:
         conn.close()
 
