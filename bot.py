@@ -156,7 +156,7 @@ HELP_CATEGORIES = [
     ("🐎 Horse Racing", ["horserace", "horses", "stable", "buyhorse", "buyfoal", "renamehorse", "train", "trainall", "facility", "boost", "horseequip", "givehorse"]),
     ("⚔️ War", ["war", "raid", "sentry", "pvp"]),
     ("🪦 Greener Pastures", ["graveyard", "pray", "initiate", "glue", "cast"]),
-    ("🐴 The Front", ["enlist", "bless", "retire", "pasture", "treat"]),
+    ("🐴 MILF", ["enlist", "bless", "retire", "pasture", "treat"]),
     ("🗡️ Dungeon", ["class", "skills", "combathelp", "delve", "inn", "inventory", "equipment", "craft", "smash", "journal"]),
     ("☢️ Mane-hay-tan Project", ["manhattan", "donate", "launch"]),
     ("🏆 Achievements", ["achievements"]),
@@ -2175,7 +2175,7 @@ async def _prepared_spells(guild_id: int, user_id: int) -> list[necromancy.Prepa
 
 
 async def _prepared_blessings(guild_id: int, user_id: int) -> list[dict]:
-    """Every Front war blessing this player has ready for their next war."""
+    """Every MILF war blessing this player has ready for their next war."""
     flags = await asyncio.to_thread(db.get_flags, guild_id, user_id, blessings.prepared_keys())
     return blessings.prepared_blessings(flags, int(time.time()))
 
@@ -2318,7 +2318,7 @@ async def _war_resolve(ctx, member: discord.Member, horse_indices: list[int]):
             burns.append(f"{names[side]} loses {luck_burned[side]} Luck")
     if burns:
         spell_lines.append(f"🕯️ The dark takes its share: {', '.join(burns)}.")
-    # The Front's blessings, spent the same way. Applied together with the spells so one side's
+    # MILF's blessings, spent the same way. Applied together with the spells so one side's
     # total still hits the same caps.
     side_blessings = {
         war.ATTACKER: await _prepared_blessings(guild_id, attacker_id),
@@ -2369,7 +2369,7 @@ async def _war_resolve(ctx, member: discord.Member, horse_indices: list[int]):
     )
     if spared:
         patched = [u.name for army in (result.attacker, result.defender) for u in army.units if u.horse_index in spared]
-        await ctx.send(f"🩺 The Front's vet patches up {', '.join(f'**{n}**' for n in patched)}. Nobody's hurt.")
+        await ctx.send(f"🩺 MILF's vet patches up {', '.join(f'**{n}**' for n in patched)}. Nobody's hurt.")
     await _update_luck_champion(ctx.guild)
 
     winner_kinds = ["war_victory"] + (["war_on_foot_victory"] if winner_army.on_foot else [])
@@ -2507,7 +2507,7 @@ async def _rescue_choose_horse(ctx, member: discord.Member | None):
 
 
 async def _may_liberate(guild_id: int, user_id: int) -> bool:
-    """A Front member, or someone mid-redemption who still owes the Goo their one trial Liberate."""
+    """A MILF member, or someone mid-redemption who still owes the Goo their one trial Liberate."""
     flags = await asyncio.to_thread(
         db.get_flags, guild_id, user_id, [covenants.COVENANT_FLAG, covenants.REDEMPTION_FLAG, covenants.DEED_FLAG],
     )
@@ -2715,7 +2715,7 @@ async def _raid_resolve(
     if not success:
         await asyncio.to_thread(db.set_flag, guild_id, user_id, op.caught_flag, now)
     extras = [label for label, on in (
-        ("intel", job_intel), ("the Society's help", covenant_bonus), ("the Front's night watch", ward),
+        ("intel", job_intel), ("the Society's help", covenant_bonus), ("MILF's night watch", ward),
     ) if on]
     odds = f"(Odds were {chance:.0%}, {' and '.join(extras)} included.)" if extras else f"(Odds were {chance:.0%}.)"
     landed = await _OP_OUTCOMES[op.id](ctx, member, success, odds, operative, rescue_index)
@@ -2953,7 +2953,7 @@ async def _liberate_outcome(ctx, member, success, odds, liberator, horse_index):
     if entry is None or victim is None:
         await ctx.send(f"🐴 {liberator['name']} got in, but **{target_name}** wasn't there anymore.")
         return
-    trial = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.FRONT
+    trial = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.MILF
     status = await asyncio.to_thread(
         db.liberate_horse, guild_id, horse_index, member.id, victim.id, user_id, since,
         horserace.MAX_HORSES_PER_PLAYER, necromancy.CURSE_FLAG, covenants.LIBERATE_GRACE,
@@ -2973,7 +2973,7 @@ async def _liberate_outcome(ctx, member, success, odds, liberator, horse_index):
         await _curse_line(guild_id, user_id, -covenants.LIBERATE_GRACE),
     ]
     await asyncio.to_thread(db.add_inventory_item, guild_id, user_id, blessings.SUGAR_ITEM, blessings.SUGAR_PER_LIBERATE)
-    lines.append(f"{_sugar_text(blessings.SUGAR_PER_LIBERATE)} from the Front, for a job well done.")
+    lines.append(f"{_sugar_text(blessings.SUGAR_PER_LIBERATE)} from MILF, for a job well done.")
     if trial:
         lines.append("🫠 Somewhere in a pet store, something pink does a happy little wiggle. The Goo will hear about this.")
     await ctx.send("\n".join(lines))
@@ -2990,7 +2990,7 @@ _OP_ACHIEVEMENTS = {
     "arsonist": "raid_arsonist_success",
     "propaganda": "raid_propaganda_success",
     "rescue": "raid_rescue_success",
-    "liberate": "front_liberate",
+    "liberate": "milf_liberate",
 }
 
 _OP_OUTCOMES = {
@@ -3160,9 +3160,9 @@ async def initiate_cmd(ctx):
         return
     society = covenants.NAMES[covenants.GLUE]
     warning = ""
-    if current == covenants.FRONT:
+    if current == covenants.MILF:
         warning = (
-            f"\n⚠️ You're in the **{covenants.NAMES[covenants.FRONT]}**. Signing this means walking out on "
+            f"\n⚠️ You're in the **{covenants.NAMES[covenants.MILF]}**. Signing this means walking out on "
             f"the Goo, and everyone will know. Coming back later will be harder."
         )
     await ctx.send(
@@ -3189,7 +3189,7 @@ async def _initiate(ctx):
     if before == covenants.GLUE:
         await ctx.send("📜 You've already signed. Your name is still a little wet on the page.")
         return
-    if before == covenants.FRONT:
+    if before == covenants.MILF:
         await asyncio.to_thread(db.increment_flag, guild_id, user_id, covenants.BETRAYALS_FLAG)
         own = [h["horse_index"] for h in await asyncio.to_thread(db.get_glued_horses, guild_id) if h["glued_by"] == user_id]
         for key in [covenants.REDEMPTION_FLAG, covenants.DEED_FLAG] + [covenants.atoned_flag(i) for i in own]:
@@ -3209,7 +3209,7 @@ async def _initiate(ctx):
     await achievements.try_award_many(ctx.send, guild_id, user_id, ctx.author.display_name, ["covenant_glue"])
 
 
-async def _front_checklist(guild: discord.Guild, user_id: int) -> covenants.Checklist:
+async def _milf_checklist(guild: discord.Guild, user_id: int) -> covenants.Checklist:
     guild_id = guild.id
     flags = await asyncio.to_thread(
         db.get_flags, guild_id, user_id,
@@ -3235,10 +3235,10 @@ async def enlist_cmd(ctx):
         await ctx.send(rooms.locked_message(covenants.GOO_ROOM_ID))
         return
     current = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG)
-    if current == covenants.FRONT:
-        await ctx.send("🐴 You're already in the Front. The Goo gives you a tiny salute with a pseudopod.")
+    if current == covenants.MILF:
+        await ctx.send("🐴 You're already in MILF. The Goo gives you a tiny salute with a pseudopod.")
         return
-    check = await _front_checklist(ctx.guild, user_id)
+    check = await _milf_checklist(ctx.guild, user_id)
     lines = []
     if check.needs_redemption and not check.redemption_started:
         await asyncio.to_thread(db.set_flag, guild_id, user_id, covenants.REDEMPTION_FLAG, int(time.time()))
@@ -3257,7 +3257,7 @@ async def enlist_cmd(ctx):
                 "you a new one yet. You'll have to earn it back."
             )
     if not check.ready:
-        await ctx.send("\n".join(lines + await _front_checklist_lines(ctx.guild, check)))
+        await ctx.send("\n".join(lines + await _milf_checklist_lines(ctx.guild, check)))
         return
     was_glue = current == covenants.GLUE
     pledge = (
@@ -3276,7 +3276,7 @@ async def enlist_cmd(ctx):
     )
 
 
-async def _front_checklist_lines(guild: discord.Guild, check: covenants.Checklist) -> list[str]:
+async def _milf_checklist_lines(guild: discord.Guild, check: covenants.Checklist) -> list[str]:
     def box(done: bool) -> str:
         return "✅" if done else "⬜"
     lines = ["🫠 The Goo holds up a little sign made of slime. It's a checklist:"]
@@ -3302,22 +3302,22 @@ async def _enlist(ctx):
     if not await quests.room_unlocked(guild_id, user_id, covenants.GOO_ROOM_ID):
         await ctx.send(rooms.locked_message(covenants.GOO_ROOM_ID))
         return
-    check = await _front_checklist(ctx.guild, user_id)
+    check = await _milf_checklist(ctx.guild, user_id)
     if not check.ready:
-        await ctx.send("\n".join(await _front_checklist_lines(ctx.guild, check)))
+        await ctx.send("\n".join(await _milf_checklist_lines(ctx.guild, check)))
         return
     before = await asyncio.to_thread(
         db.join_covenant, guild_id, user_id, covenants.COVENANT_FLAG, covenants.JOINED_FLAG,
-        covenants.FRONT, int(time.time()),
+        covenants.MILF, int(time.time()),
     )
-    if before == covenants.FRONT:
-        await ctx.send("🐴 You're already in the Front. The Goo gives you a tiny salute with a pseudopod.")
+    if before == covenants.MILF:
+        await ctx.send("🐴 You're already in MILF. The Goo gives you a tiny salute with a pseudopod.")
         return
     for key in (covenants.REDEMPTION_FLAG, covenants.DEED_FLAG):
         await asyncio.to_thread(db.set_flag, guild_id, user_id, key, 0)
     lines = [
         f"🐴 {name} presses a thumb into the slime next to the hoofprint. Every pet in the store cheers at once, "
-        f"in about nine different noises. Welcome to the **{covenants.name(covenants.FRONT)}**.",
+        f"in about nine different noises. Welcome to the **{covenants.name(covenants.MILF)}**.",
         f"You can now free stolen horses from anyone's stable and send them home (`!raid`, then 🐴 Liberate). "
         f"Each one you free is worth {covenants.LIBERATE_GRACE} Grace.",
     ]
@@ -3331,7 +3331,7 @@ async def _enlist(ctx):
             f"a name out of the ledger."
         )
     await ctx.send("\n".join(lines))
-    await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["covenant_front"])
+    await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["covenant_milf"])
 
 
 def _sugar_text(qty: int) -> str:
@@ -3339,12 +3339,12 @@ def _sugar_text(qty: int) -> str:
     return f"{item['emoji']} +{qty} {item['name']}{'' if qty == 1 else 's'}"
 
 
-@bot.command(name="bless", brief="Spend Sugar Cubes on a Front blessing for your herd.")
+@bot.command(name="bless", brief="Spend Sugar Cubes on a MILF blessing for your herd.")
 async def bless_cmd(ctx, blessing_id: str = None):
-    """Front members only, at the Goo's store: !bless, or !bless <id>. A war blessing holds for your
+    """MILF members only, at the Goo's store: !bless, or !bless <id>. A war blessing holds for your
     next war, attacking or defending. A ward protects your stable from raid jobs right away."""
     guild_id, user_id = ctx.guild.id, ctx.author.id
-    if await _reject_unless_front_member(ctx):
+    if await _reject_unless_milf_member(ctx):
         return
     if blessing_id is not None:
         await _bless(ctx, blessing_id.lower())
@@ -3384,20 +3384,20 @@ async def bless_cmd(ctx, blessing_id: str = None):
     )
 
 
-async def _reject_unless_front_member(ctx) -> bool:
+async def _reject_unless_milf_member(ctx) -> bool:
     guild_id, user_id = ctx.guild.id, ctx.author.id
     if not await quests.room_unlocked(guild_id, user_id, covenants.GOO_ROOM_ID):
         await ctx.send(rooms.locked_message(covenants.GOO_ROOM_ID))
         return True
-    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.FRONT:
-        await ctx.send("🫠 The Goo points at the blessings, then at a little slime sign: FRONT MEMBERS ONLY. (`!enlist`)")
+    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.MILF:
+        await ctx.send("🫠 The Goo points at the blessings, then at a little slime sign: MILF MEMBERS ONLY. (`!enlist`)")
         return True
     return False
 
 
 async def _bless(ctx, blessing_id: str):
     guild_id, user_id = ctx.guild.id, ctx.author.id
-    if await _reject_unless_front_member(ctx):
+    if await _reject_unless_milf_member(ctx):
         return
     b = blessings.BLESSINGS.get(blessing_id)
     if b is None:
@@ -3435,7 +3435,7 @@ async def _bless(ctx, blessing_id: str):
     if status == "broke":
         await ctx.send(
             f"{b['emoji']} **{b['name']}** costs {b['cost']}× {item['emoji']} {item['name']}, and you have {extra}. "
-            f"The Front hands them out for prayers and Liberations."
+            f"MILF hands them out for prayers and Liberations."
         )
         return
     if ward:
@@ -3455,7 +3455,7 @@ async def _bless(ctx, blessing_id: str):
     )
 
 
-@bot.command(name="retire", brief="Send an old horse to live out its days in the Front's pasture.")
+@bot.command(name="retire", brief="Send an old horse to live out its days in the MILF pasture.")
 async def retire_cmd(ctx, number: int = None):
     """Retire one of your horses to the pasture behind the Goo's store: !retire <number>, or plain
     !retire to pick. It leaves your stable for good and never races again, but it's alive and
@@ -3489,7 +3489,7 @@ async def _retire_prompt(ctx, horse_index: int):
         await _retire_horse(confirm_ctx, horse_index)
 
     await ctx.send(
-        f"🌼 **{horse['name']}** will leave your stable for good and go live in the Front's pasture. It'll never "
+        f"🌼 **{horse['name']}** will leave your stable for good and go live in the MILF pasture. It'll never "
         f"race again, but it'll have all the flowers it can eat, and you can visit whenever you like.{legend}",
         view=necro_view.build_confirm(
             ctx.author.id, confirm, "Send it to the pasture", "🌼", "Not yet",
@@ -3508,10 +3508,10 @@ async def _retire_horse(ctx, horse_index: int):
     if horse is None:
         await ctx.send("That horse isn't yours anymore.")
         return
-    front = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) == covenants.FRONT
+    milf = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) == covenants.MILF
     status = await asyncio.to_thread(
         db.retire_horse, guild_id, user_id, horse_index, int(time.time()) - war.RESCUE_WINDOW_SECONDS,
-        necromancy.CURSE_FLAG, pasture.RETIRE_GRACE, blessings.SUGAR_ITEM if front else None, pasture.RETIRE_SUGAR,
+        necromancy.CURSE_FLAG, pasture.RETIRE_GRACE, blessings.SUGAR_ITEM if milf else None, pasture.RETIRE_SUGAR,
     )
     if status == "not_owner":
         await ctx.send("That horse isn't yours anymore.")
@@ -3527,8 +3527,8 @@ async def _retire_horse(ctx, horse_index: int):
         f"back at you, and trots off without a second glance. That's how you know it's happy.",
         await _curse_line(guild_id, user_id, -pasture.RETIRE_GRACE),
     ]
-    if front:
-        lines.append(f"{_sugar_text(pasture.RETIRE_SUGAR)} from the Front, for doing right by an old friend.")
+    if milf:
+        lines.append(f"{_sugar_text(pasture.RETIRE_SUGAR)} from MILF, for doing right by an old friend.")
     lines.append("Visit any time with `!pasture`, and maybe bring a treat (`!treat`).")
     await ctx.send("\n".join(lines))
     await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["pasture_retire"])
@@ -3541,9 +3541,9 @@ async def _retiree_treats(guild_id: int, retirees: list[dict]) -> dict[int, int]
     return {r["horse_index"]: flags[pasture.treats_flag(r["horse_index"])] for r in retirees}
 
 
-@bot.command(name="pasture", brief="Visit the retired horses in the Front's pasture.")
+@bot.command(name="pasture", brief="Visit the retired horses in the MILF pasture.")
 async def pasture_cmd(ctx):
-    """See every horse living in the Front's pasture, yours first, and how each one is doing."""
+    """See every horse living in the MILF pasture, yours first, and how each one is doing."""
     guild_id, user_id = ctx.guild.id, ctx.author.id
     if not await quests.room_unlocked(guild_id, user_id, pasture.ROOM_ID):
         await ctx.send(rooms.locked_message(pasture.ROOM_ID))
@@ -3565,7 +3565,7 @@ async def pasture_cmd(ctx):
     if len(ordered) > 15:
         lines.append(f"...and {len(ordered) - 15} more, somewhere out in the flowers.")
     embed = discord.Embed(
-        title="🌼 The Front's Pasture",
+        title="🌼 The MILF Pasture",
         description="\n".join(lines)[:4000],
         color=discord.Color.green(),
     )
@@ -3580,7 +3580,7 @@ async def pasture_cmd(ctx):
 
 @bot.command(name="treat", brief="Bring a retired horse a treat, once a day.")
 async def treat_cmd(ctx):
-    """Give any horse in the Front's pasture a treat, once a day. The more it's spoiled, the more of a
+    """Give any horse in the MILF pasture a treat, once a day. The more it's spoiled, the more of a
     character it becomes."""
     guild_id, user_id = ctx.guild.id, ctx.author.id
     if not await quests.room_unlocked(guild_id, user_id, pasture.ROOM_ID):
@@ -3798,14 +3798,14 @@ async def _pray_at(ctx, horse_index: int):
             atoned_key = covenants.atoned_flag(horse_index)
             if not await asyncio.to_thread(db.get_flag, guild_id, user_id, atoned_key):
                 await asyncio.to_thread(db.set_flag, guild_id, user_id, atoned_key, 1)
-                check = await _front_checklist(ctx.guild, user_id)
+                check = await _milf_checklist(ctx.guild, user_id)
                 done = len(check.own_graves) - len(check.unatoned)
                 lines.append(f"🫠 One more picture off the Goo's counter ({done} of {len(check.own_graves)} graves).")
     if curse_change:
         lines.append(await _curse_line(guild_id, user_id, curse_change))
-    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) == covenants.FRONT:
+    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) == covenants.MILF:
         await asyncio.to_thread(db.add_inventory_item, guild_id, user_id, blessings.SUGAR_ITEM, blessings.SUGAR_PER_PRAYER)
-        lines.append(f"{_sugar_text(blessings.SUGAR_PER_PRAYER)}: the Front leaves one on every candle it finds.")
+        lines.append(f"{_sugar_text(blessings.SUGAR_PER_PRAYER)}: MILF leaves one on every candle it finds.")
     else:
         lines.append(
             "🕊️ The candle burns, but your Grace doesn't move. A prayer can only take you so far. "

@@ -1671,11 +1671,11 @@ CONTENT_TYPES = {
             },
         ],
     },
-    "front_blessings": {
-        "label": "Front Blessings",
+    "milf_blessings": {
+        "label": "MILF Blessings",
         "category": RANCH_CONTENT,
         "icon": "🐴",
-        "json_path": "front_blessings.json",
+        "json_path": "milf_blessings.json",
         "module": blessings,
         "registry_attr": "BLESSINGS",
         "loader": blessings._load,
@@ -1687,7 +1687,7 @@ CONTENT_TYPES = {
             {"name": "description", "type": "text", "required": True, "group": "Identity"},
             {
                 "name": "cost", "type": "int", "required": True, "min": 1, "group": "Casting",
-                "hint": "Sugar Cubes spent per blessing (Front members get them from prayers and Liberations)",
+                "hint": "Sugar Cubes spent per blessing (MILF members get them from prayers and Liberations)",
             },
             {
                 "name": "cooldown_hours", "type": "int", "required": True, "min": 0, "group": "Casting",
@@ -1699,7 +1699,7 @@ CONTENT_TYPES = {
             },
             {
                 "name": "grace_required", "type": "int", "required": False, "min": 0, "group": "Grace",
-                "hint": "the caster's Grace must be at least this (blank = any Front member). Titles: "
+                "hint": "the caster's Grace must be at least this (blank = any MILF member). Titles: "
                         + ", ".join(f"{minimum} {title}" for minimum, title in necromancy.GRACE_TITLES),
             },
             {

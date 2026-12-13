@@ -517,7 +517,7 @@ ACHIEVEMENTS = [
         "reward": 25,
     },
     {
-        "kind": "covenant_front",
+        "kind": "covenant_milf",
         "scope": "personal",
         "emoji": "🐴",
         "name": "Hooves Up",
@@ -525,7 +525,7 @@ ACHIEVEMENTS = [
         "reward": 25,
     },
     {
-        "kind": "front_liberate",
+        "kind": "milf_liberate",
         "scope": "personal",
         "emoji": "🗝️",
         "name": "Home by Breakfast",
@@ -537,7 +537,7 @@ ACHIEVEMENTS = [
         "scope": "personal",
         "emoji": "🌼",
         "name": "Actually Went to a Farm Upstate",
-        "description": "Retire a horse to the Front's pasture. It really is in a better place. Just the one, with flowers.",
+        "description": "Retire a horse to the MILF pasture. It really is in a better place. Just the one, with flowers.",
         "reward": 25,
     },
     {

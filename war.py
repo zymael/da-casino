@@ -94,7 +94,7 @@ RESCUE_WINDOW_SECONDS = 7 * 24 * 3600
 # Pile-on guard: a target hit by PILE_ON_HITS successful jobs (from anyone) within the window is on
 # high alert against every job until the oldest of those hits ages out. Spy and Rescue are exempt
 # both ways -- spying is covert, and a rescue is a victim taking back their own horse. Liberate is
-# the same rescue on someone else's behalf (covenants.py's Front), and several liberators going
+# the same rescue on someone else's behalf (covenants.py's MILF), and several liberators going
 # after one thief is the point.
 PILE_ON_WINDOW_SECONDS = 24 * 3600
 PILE_ON_EXEMPT = frozenset({"spy", "rescue", "liberate"})
@@ -147,7 +147,7 @@ OPERATIONS: dict[str, Operation] = {op.id: op for op in (
               "character", None, None, 0.45, 0.15, 0.65, 12 * 3600),
     Operation("rescue", "Rescue", "🛟", "Take back a horse stolen from you this week. Speed vs Endurance.",
               "horse", "speed", "endurance", 0.50, 0.25, 0.80, 0),
-    # Front members only (covenants.can_liberate); bot.py only offers it to them.
+    # MILF members only (covenants.can_liberate); bot.py only offers it to them.
     Operation("liberate", "Liberate", "🐴", "Free a horse someone stole this week and send it home. Speed vs Endurance.",
               "horse", "speed", "endurance", 0.45, 0.20, 0.70, 12 * 3600),
 )}

@@ -133,15 +133,15 @@ it's meant to stay rare.
 
 ## Covenants (`covenants.py`)
 
-Two mutually exclusive horse-war sides, one flag (`covenant`: 0 none, 1 Glue, 2 Front). Glue (the
+Two mutually exclusive horse-war sides, one flag (`covenant`: 0 none, 1 Glue, 2 MILF). Glue (the
 caretaker's Greener Pastures Memorial Society, `!initiate` in the Back Rooms) is required to
-`!glue`/`!cast`. The Front (the Goo's Mare Independence Liberation Front, `!enlist` in the Goo's
+`!glue`/`!cast`. MILF (the Goo's Mare Independence Liberation Front, `!enlist` in the Goo's
 store) frees stolen horses with `!raid`'s Liberate, which always sends the horse back to its
-*original owner*, never to the liberator. Joining the Front needs Grace (see Curse above), plus a
+*original owner*, never to the liberator. Joining MILF needs Grace (see Curse above), plus a
 redemption for anyone who ever glued or betrayed: pray at each grave you dug, then one trial
-Liberate. Signing the Glue ledger as a Front member is the betrayal; there's no hard lock. Grace from
-deeds (Liberate) ignores prayer's Grace cap (`necromancy.PRAY_GRACE_FLOOR`). Front members spend
-Sugar Cubes on blessings (`blessings.py`/`front_blessings.json`), applied alongside spells in a war.
+Liberate. Signing the Glue ledger as a MILF member is the betrayal; there's no hard lock. Grace from
+deeds (Liberate) ignores prayer's Grace cap (`necromancy.PRAY_GRACE_FLOOR`). MILF members spend
+Sugar Cubes on blessings (`blessings.py`/`milf_blessings.json`), applied alongside spells in a war.
 
 **The Pasture** (`pasture.py`, room `the_pasture`): `!retire` is the alive alternative to `!glue`.
 A retired horse keeps its row with `retired_at` set and `owner_id` NULL, exactly like a glued one

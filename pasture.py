@@ -1,11 +1,11 @@
 """The Pasture -- pure rules, no Discord (bot.py's !retire / !pasture / !treat are the commands,
-pasture_render.py draws it). The Front's alive alternative to the glue factory: instead of
+pasture_render.py draws it). MILF's alive alternative to the glue factory: instead of
 rendering an old horse into Ectoglue, !retire sends it to live out its days in a meadow behind the
 Goo's store (ROOM_ID). It's out of your stable for good and never races again, but it's alive, it
 keeps its clothes, it can never be raised by necromancy (it was never glued), and anyone can visit.
 
-Retiring is open to anyone who can get into the Goo's store (Curse under 20), not just the Front.
-It's a deed: RETIRE_GRACE Grace, and RETIRE_SUGAR Sugar Cubes for Front members. Once a day a player
+Retiring is open to anyone who can get into the Goo's store (Curse under 20), not just MILF.
+It's a deed: RETIRE_GRACE Grace, and RETIRE_SUGAR Sugar Cubes for MILF members. Once a day a player
 can bring any retiree a treat (!treat): TREAT_GRACE Grace, but only up to Grace TREAT_GRACE_CAP, so
 visiting is a nice extra, not a way around praying. A retiree's treats (treats_flag, guild-wide)
 are what slowly makes it a character: MOODS unlock as it gets spoiled, and past FRIEND_TREATS it

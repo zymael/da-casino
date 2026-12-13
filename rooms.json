@@ -410,7 +410,7 @@
       {
         "key": "enlist",
         "kind": "none",
-        "label": "\ud83d\udc34 Join the Front"
+        "label": "\ud83d\udc34 Join MILF"
       },
       {
         "key": "bless",
@@ -421,7 +421,7 @@
   },
   {
     "id": "the_pasture",
-    "name": "🌼 The Front's Pasture",
+    "name": "🌼 The MILF Pasture",
     "description": "Out behind the Goo's store, past a gate with a hand-painted sign that says NO GLUE, there's a meadow that goes on forever. Every horse out here is retired, spoiled rotten, and in absolutely no hurry.",
     "background_path": "assets/pasture/pasture.png",
     "unlock_trigger": {

@@ -338,7 +338,7 @@ def init_db():
     # flags keyed by it) to the next foal, and the row is the graveyard the dead are raised from.
     if "glued_at" not in columns:
         conn.execute("ALTER TABLE horses ADD COLUMN glued_at TEXT")
-    # !retire -- a datetime.now().isoformat() of when the horse went to live in the Front's pasture
+    # !retire -- a datetime.now().isoformat() of when the horse went to live in the MILF pasture
     # (see retire_horse). NULL means it hasn't, which is every existing row's state. Like a glued
     # horse it keeps its row with owner_id NULL, so it drops out of every owner-scoped query;
     # get_guild_horses and buy_legend_horse also skip it, so it never races or goes up for sale.
@@ -2225,7 +2225,7 @@ def retire_horse(
     guild_id: int, user_id: int, horse_index: int, rescue_since: int, curse_key: str, grace: int,
     sugar_item: str | None, sugar_qty: int,
 ) -> str:
-    """!retire, in one transaction: the horse leaves user_id's stable for the Front's pasture
+    """!retire, in one transaction: the horse leaves user_id's stable for the MILF pasture
     (retired_at set, owner_id NULL, retired_by_flag recorded), the owner gains `grace` (Curse down,
     no floor: a deed) and, if sugar_item is given, sugar_qty of it. Its clothes stay on: it gets to
     keep its hat. Returns "ok", "not_owner", or "rescue_pending" (stolen recently enough that its

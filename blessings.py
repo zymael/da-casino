@@ -1,6 +1,6 @@
-"""The Front's war kit -- pure rules, no Discord (bot.py's !bless is the command). The mirror of
-necromancy's spells: content is front_blessings.json (admin panel: "Front Blessings"), Front members
-(covenants.FRONT) spend Sugar Cubes on one, and the next war they fight, attacking or defending,
+"""MILF's war kit -- pure rules, no Discord (bot.py's !bless is the command). The mirror of
+necromancy's spells: content is milf_blessings.json (admin panel: "MILF Blessings"), MILF members
+(covenants.MILF) spend Sugar Cubes on one, and the next war they fight, attacking or defending,
 spends every prepared blessing. Where spells lean on offense and sacrifice, blessings lean on
 holding the line: HP, Spirit, blunting the enemy's charge, sparing your horses their injuries, and
 warding your stable against raids.
@@ -14,7 +14,7 @@ Each entry: {id, name, emoji, description, cost, cooldown_hours} plus optional
                     every !raid job against you (but Rescue and Liberate, which only ever take back a
                     stolen horse) loses this many % for ward_hours. Doesn't use a prepared slot.
 
-Sugar Cubes (SUGAR_ITEM, a quest item) come from Front members' prayers (SUGAR_PER_PRAYER) and from
+Sugar Cubes (SUGAR_ITEM, a quest item) come from MILF members' prayers (SUGAR_PER_PRAYER) and from
 Liberating (SUGAR_PER_LIBERATE). All state is flags on the caster, no new table.
 """
 
@@ -25,7 +25,7 @@ import necromancy
 import quests
 import war
 
-_PATH = os.path.join(os.path.dirname(__file__), "front_blessings.json")
+_PATH = os.path.join(os.path.dirname(__file__), "milf_blessings.json")
 _REQUIRED = {"id", "name", "emoji", "description", "cost", "cooldown_hours"}
 
 SUGAR_ITEM = "sugar_cube"
@@ -42,19 +42,19 @@ _UNSIGNED = ("cooldown_hours", "grace", "grace_required", SPARE_FIELD, WARD_FIEL
 
 PREPARED_SECONDS = necromancy.PREPARED_SECONDS
 MAX_PREPARED = necromancy.MAX_PREPARED
-WARD_UNTIL_FLAG = "front:ward_until"  # on the warded player's row: unix time the ward ends
-WARD_PCT_FLAG = "front:ward_pct"
+WARD_UNTIL_FLAG = "milf:ward_until"  # on the warded player's row: unix time the ward ends
+WARD_PCT_FLAG = "milf:ward_pct"
 # Ops a ward can't touch: getting back a horse that was stolen is never made harder.
 UNWARDED_OPS = frozenset({"rescue", "liberate"})
 
 
 def prepared_flag(blessing_id: str) -> str:
     """On the caster's row: unix time this prepared blessing fades at (0 = not prepared)."""
-    return f"front:prepared:{blessing_id}"
+    return f"milf:prepared:{blessing_id}"
 
 
 def cast_last_flag(blessing_id: str) -> str:
-    return f"front:cast:{blessing_id}:last"
+    return f"milf:cast:{blessing_id}:last"
 
 
 def is_ward(blessing: dict) -> bool:
@@ -67,12 +67,12 @@ def _load(path: str = _PATH) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for entry in raw:
         bid = entry.get("id", "?")
-        context = f"front_blessings.json: blessing {bid!r}"
+        context = f"milf_blessings.json: blessing {bid!r}"
         missing = _REQUIRED - entry.keys()
         if missing:
             raise ValueError(f"{context} missing field(s): {sorted(missing)}")
         if bid in out:
-            raise ValueError(f"front_blessings.json: duplicate blessing id {bid!r}")
+            raise ValueError(f"milf_blessings.json: duplicate blessing id {bid!r}")
         if not isinstance(entry["cost"], int) or entry["cost"] < 1:
             raise ValueError(f"{context} cost must be an integer >= 1")
         for key in _UNSIGNED:
@@ -105,7 +105,7 @@ def validate_sugar_item(quest_items: dict[str, dict] | None = None):
     and on every admin-panel quest-item save."""
     registry = quests.QUEST_ITEMS if quest_items is None else quest_items
     if SUGAR_ITEM not in registry:
-        raise ValueError(f"quest_items.json: the Front needs quest item {SUGAR_ITEM!r}")
+        raise ValueError(f"quest_items.json: MILF needs quest item {SUGAR_ITEM!r}")
 
 
 validate_sugar_item()
