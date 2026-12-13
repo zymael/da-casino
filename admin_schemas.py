@@ -311,6 +311,28 @@ CONTENT_TYPES = {
                         "just label a monster you've already hand-tuned.",
             },
             {
+                "name": "mirror_hits_to_kill", "type": "float", "required": False, "min": 0, "group": "Mirror",
+                "hint": "optional -- set this to make the monster scale itself to whoever it's fighting "
+                        "(their level, gear and housing), checked when the fight starts. Its HP becomes this "
+                        "many plain hits from the party's hardest hitter. Stats only ever go UP from the "
+                        "authored ones above. Leave blank for a normal monster.",
+            },
+            {
+                "name": "mirror_hits_to_die", "type": "float", "required": False, "min": 0, "group": "Mirror",
+                "hint": "optional, mirroring monsters only (default 2) -- its plain hit takes 1/this of the "
+                        "tankiest fighter's max HP, through their DEF. Skill multipliers go on top.",
+            },
+            {
+                "name": "mirror_def_ratio", "type": "float", "required": False, "min": 0, "group": "Mirror",
+                "hint": "optional, mirroring monsters only (default 0.6) -- its DEF becomes this x the hardest "
+                        "hitter's best of ATK/Magic. Higher also means more dodging.",
+            },
+            {
+                "name": "mirror_speed_bonus", "type": "int", "required": False, "min": 0, "group": "Mirror",
+                "hint": "optional, mirroring monsters only (default 5) -- its speed becomes the fastest "
+                        "fighter's plus this.",
+            },
+            {
                 "name": "shape", "type": "str", "required": True, "group": "Appearance",
                 "hint": "procedural token shape: circle, triangle, pentagon, or hexagon (anything else "
                         "falls back to an octagon, not an error) -- only used if there's no sprite_path",

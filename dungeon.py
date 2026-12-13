@@ -267,6 +267,13 @@ def compute_stats_at_level(main_class: str, subclass: str, level: int) -> dict:
 # see both" story as npc shop entries/recipe outputs referencing a housing_item.
 
 _MONSTERS_PATH = os.path.join(os.path.dirname(__file__), "dungeon_monsters.json")
+# A monster with `mirror_hits_to_kill` set scales itself to whoever it's fighting, at spawn, off
+# their live fight stats (level + gear + housing), so out-leveling or out-gearing it never works.
+# Each stat is only ever raised above the authored one, never lowered. The other mirror_* fields
+# are optional, with these defaults.
+MIRROR_DEFAULTS = {"mirror_hits_to_die": 2.0, "mirror_def_ratio": 0.6, "mirror_speed_bonus": 5}
+
+
 _REQUIRED_MONSTER_FIELDS = {
     "id", "name", "hp", "atk", "def", "spatk", "spd", "shape", "color", "flavor", "loot_min", "loot_max",
 }
@@ -344,6 +351,13 @@ def _load_monsters(path: str = _MONSTERS_PATH) -> dict[str, dict]:
             not isinstance(entry["sprite_scale"], (int, float)) or entry["sprite_scale"] <= 0
         ):
             raise ValueError(f"dungeon_monsters.json: monster {entry_id!r} sprite_scale must be a positive number")
+        for field in ("mirror_hits_to_kill", *MIRROR_DEFAULTS):
+            if field in entry and (
+                isinstance(entry[field], bool) or not isinstance(entry[field], (int, float)) or entry[field] < 0
+            ):
+                raise ValueError(f"dungeon_monsters.json: monster {entry_id!r} {field} must be a number >= 0")
+        if entry.get("mirror_hits_to_die") == 0:
+            raise ValueError(f"dungeon_monsters.json: monster {entry_id!r} mirror_hits_to_die must be above 0")
         if "sprite_overlay" in entry and not isinstance(entry["sprite_overlay"], bool):
             raise ValueError(f"dungeon_monsters.json: monster {entry_id!r} sprite_overlay must be true/false")
         if entry.get("skills"):
@@ -2304,6 +2318,38 @@ def roll_damage(atk: int, defense: int, multiplier: float = 1.0) -> int:
     mitigation = DEF_MITIGATION_K / (DEF_MITIGATION_K + defense)
     raw = atk * multiplier * mitigation * random.uniform(DAMAGE_VARIANCE_LOW, DAMAGE_VARIANCE_HIGH)
     return max(1, round(raw))
+
+
+def mirror_monster(monster: dict, players) -> dict:
+    """A copy of `monster` scaled to `players` (objects with max_hp/atk/def_/spatk/speed), or
+    `monster` itself when it doesn't mirror or there's nobody to mirror. Built against the party's
+    best in each department: its HP is `mirror_hits_to_kill` plain hits from the hardest hitter
+    (through the monster's own DEF), its ATK and Magic land a plain hit for 1/`mirror_hits_to_die`
+    of the tankiest member's HP (through that member's DEF), its DEF is `mirror_def_ratio` x the
+    hardest hitter's offense, and its speed is the fastest member's plus `mirror_speed_bonus`.
+    Party HP scaling (party_hp_multiplier) still goes on top, at the caller."""
+    players = list(players)
+    if not monster.get("mirror_hits_to_kill") or not players:
+        return monster
+    knobs = {**MIRROR_DEFAULTS, **{k: monster[k] for k in MIRROR_DEFAULTS if k in monster}}
+    offense = max(max(p.atk, p.spatk) for p in players)
+    tank_hp = max(p.max_hp for p in players)
+    tank_def = max(p.def_ for p in players)
+    fastest = max(p.speed for p in players)
+
+    defense = max(monster["def"], round(offense * knobs["mirror_def_ratio"]))
+    hit_on_it = offense * DEF_MITIGATION_K / (DEF_MITIGATION_K + defense)
+    hp = max(monster["hp"], round(monster["mirror_hits_to_kill"] * hit_on_it))
+    hit_needed = tank_hp / knobs["mirror_hits_to_die"]
+    attack = round(hit_needed * (DEF_MITIGATION_K + tank_def) / DEF_MITIGATION_K)
+    return {
+        **monster,
+        "hp": hp,
+        "atk": max(monster["atk"], attack),
+        "spatk": max(monster["spatk"], attack),
+        "def": defense,
+        "spd": max(monster["spd"], fastest + knobs["mirror_speed_bonus"]),
+    }
 
 
 # Dodge (damage whiffing entirely against DEF) and Resist (a status effect/debuff failing to stick

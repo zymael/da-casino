@@ -201,22 +201,24 @@ def _apply_vs_monster_debuffs(instance: "MonsterInstance", equipped_item_ids) ->
 
 def _all_in_spawn(
     delve: dict | None, room: dict, group_monsters: list[dict], all_in_tier: int, party_extras: list[dict] = (),
+    players=(),
 ) -> list[dict]:
     """The monster dicts one fight actually spawns: `group_monsters` (+ a party's `party_extras`)
     as-is for a normal run, or for All In, plus that tier's extra monsters (all_in.extra_monsters,
     picked from the authored group only, so a party extra never makes a lone boss look like a
     trash pack) and all of them scaled (all_in.scale_monster, with this delve's evening-out
-    factor). Shared by solo and party."""
+    factor). Shared by solo and party. A monster that mirrors (dungeon.mirror_monster) is then
+    scaled to `players`, the fighters it's spawning against."""
     base = list(group_monsters) + list(party_extras)
     if not all_in_tier or delve is None:
-        return base
+        return [dungeon.mirror_monster(m, players) for m in base]
     monsters = base + all_in.extra_monsters(delve, room, list(group_monsters), all_in_tier)
     factor = all_in.delve_factor(delve)
-    return [all_in.scale_monster(m, all_in_tier, factor) for m in monsters]
+    return [dungeon.mirror_monster(all_in.scale_monster(m, all_in_tier, factor), players) for m in monsters]
 
 
 def _roll_monster_instances(
-    room: dict, equipped_item_ids=(), all_in_tier: int = 0, delve: dict | None = None,
+    room: dict, equipped_item_ids=(), all_in_tier: int = 0, delve: dict | None = None, players=(),
 ) -> tuple[list[MonsterInstance], str | None]:
     """Rolls a fresh monster group for this combat room and returns (instances, group_next) --
     group_next is that group's own optional "next" override (dungeon.pick_monster_group), which the
@@ -245,7 +247,7 @@ def _roll_monster_instances(
     group = dungeon.pick_monster_group(room)
     instances = [
         MonsterInstance(m, slot)
-        for slot, m in enumerate(_all_in_spawn(delve, room, group["monsters"], all_in_tier))
+        for slot, m in enumerate(_all_in_spawn(delve, room, group["monsters"], all_in_tier, players=players))
     ]
     _finalize_monster_group(instances)
     for instance in instances:
@@ -463,7 +465,7 @@ class DelveSession:
         self.group_next_override: str | None = None
         if start_room["type"] == "combat":
             self.monsters, self.group_next_override = _roll_monster_instances(
-                start_room, self.equipped.values(), self.all_in_tier, self.delve,
+                start_room, self.equipped.values(), self.all_in_tier, self.delve, players=[self],
             )
         self.current_target_slot = 0
         self.max_chips = dungeon.compute_stats(self.main_class, self.subclass)["chips"]
@@ -779,7 +781,9 @@ class PartyDelveSession:
             extra_monster_id = group.get("party_extra_monster")
             if extra_monster_id and living_count >= dungeon.PARTY_EXTRA_MONSTER_MIN_SIZE:
                 party_extras.append(dungeon.MONSTERS[extra_monster_id])
-            spawn_monsters = _all_in_spawn(self.delve, room, group["monsters"], self.all_in_tier, party_extras)
+            spawn_monsters = _all_in_spawn(
+                self.delve, room, group["monsters"], self.all_in_tier, party_extras, self.living_members(),
+            )
             self.monsters = []
             for slot, monster in enumerate(spawn_monsters):
                 instance = MonsterInstance(monster, slot)
@@ -1407,7 +1411,7 @@ async def _goto_room(interaction: discord.Interaction, session: DelveSession, ro
     _reset_fight_stats(session)
     if room["type"] == "combat":
         session.monsters, session.group_next_override = _roll_monster_instances(
-            room, session.equipped.values(), session.all_in_tier, session.delve,
+            room, session.equipped.values(), session.all_in_tier, session.delve, players=[session],
         )
         session.current_target_slot = 0
         session.used_item_effects = set()
