@@ -84,13 +84,33 @@ def page_count(item_count: int, page_size: int) -> int:
 
 class InteractionContext:
     """Just enough of discord.ext.commands.Context for a command callback written for normal
-    prefix invocation to run unmodified from a button click or modal submission instead."""
+    prefix invocation to run unmodified from a button click or modal submission instead.
 
-    def __init__(self, interaction: discord.Interaction):
+    `private` (a room command's "private": true in rooms.json, or a follow-up click on a message
+    that was itself private -- see is_private) sends every reply as an ephemeral followup only the
+    clicker sees. The interaction must already be responded to (deferred/edited) first, which every
+    caller here does. `public_send` always posts to the channel, for the rare line that's meant as
+    an announcement even from a private flow; a typed command's Context has no such attribute, so
+    callers use getattr(ctx, "public_send", ctx.send)."""
+
+    def __init__(self, interaction: discord.Interaction, private: bool = False):
         self.guild = interaction.guild
         self.channel = interaction.channel
         self.author = interaction.user
-        self.send = interaction.channel.send
+        self.private = private
+        self.public_send = interaction.channel.send
+        if private:
+            async def send(content=None, **kwargs):
+                return await interaction.followup.send(content, ephemeral=True, **kwargs)
+            self.send = send
+        else:
+            self.send = interaction.channel.send
+
+
+def is_private(interaction: discord.Interaction) -> bool:
+    """Whether the message this component lives on is ephemeral -- a follow-up click on a private
+    reply (a confirm button, a picker) should answer privately too."""
+    return interaction.message is not None and interaction.message.flags.ephemeral
 
 
 class AmountModal(discord.ui.Modal):
@@ -102,12 +122,13 @@ class AmountModal(discord.ui.Modal):
 
     def __init__(
         self, title: str, command_callback, input_label: str, required: bool, closes_hub: bool,
-        const_args: tuple = (),
+        const_args: tuple = (), private: bool = False,
     ):
         super().__init__(title=title)
         self.command_callback = command_callback
         self.closes_hub = closes_hub
         self.const_args = const_args
+        self.private = private
         self.amount_input = discord.ui.TextInput(label=input_label, placeholder="e.g. 50", required=required)
         self.add_item(self.amount_input)
 
@@ -125,7 +146,7 @@ class AmountModal(discord.ui.Modal):
         # component lived on (the hub) -- ephemeral= would only apply to a fresh application-command
         # response, so it's omitted here rather than left in as a no-op. See closes_hub below.
         await interaction.response.defer()
-        await self.command_callback(InteractionContext(interaction), amount, *self.const_args)
+        await self.command_callback(InteractionContext(interaction, self.private), amount, *self.const_args)
         if self.closes_hub:
             await close_hub(interaction)
 
@@ -139,16 +160,17 @@ class NoArgButton(discord.ui.Button):
 
     def __init__(
         self, label: str, style: discord.ButtonStyle, row: int, command_callback, closes_hub: bool = False,
-        const_args: tuple = (),
+        const_args: tuple = (), private: bool = False,
     ):
         super().__init__(label=label, style=style, row=row)
         self.command_callback = command_callback
         self.closes_hub = closes_hub
         self.const_args = const_args
+        self.private = private
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.defer()
-        await self.command_callback(InteractionContext(interaction), *self.const_args)
+        await self.command_callback(InteractionContext(interaction, self.private), *self.const_args)
         if self.closes_hub:
             await close_hub(interaction)
 
@@ -162,7 +184,7 @@ class AmountButton(discord.ui.Button):
     def __init__(
         self, label: str, style: discord.ButtonStyle, row: int, command_callback,
         modal_title: str, input_label: str, required: bool = True, closes_hub: bool = False,
-        const_args: tuple = (),
+        const_args: tuple = (), private: bool = False,
     ):
         super().__init__(label=label, style=style, row=row)
         self.command_callback = command_callback
@@ -171,12 +193,13 @@ class AmountButton(discord.ui.Button):
         self.required = required
         self.closes_hub = closes_hub
         self.const_args = const_args
+        self.private = private
 
     async def callback(self, interaction: discord.Interaction):
         await interaction.response.send_modal(
             AmountModal(
                 self.modal_title, self.command_callback, self.input_label, self.required, self.closes_hub,
-                self.const_args,
+                self.const_args, self.private,
             )
         )
 

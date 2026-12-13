@@ -68,6 +68,9 @@ def _validate_command(command: dict, context: str):
         raise ValueError(f"{context} command {command['key']!r} const_args must be a list of strings")
     if "closes_hub" in command and not isinstance(command["closes_hub"], bool):
         raise ValueError(f"{context} command {command['key']!r} closes_hub must be true/false")
+    # private: the button's replies go only to whoever clicked it (hub_ui.InteractionContext).
+    if "private" in command and not isinstance(command["private"], bool):
+        raise ValueError(f"{context} command {command['key']!r} private must be true/false")
 
 
 def _load_rooms(path: str = _ROOMS_PATH) -> dict[str, dict]:

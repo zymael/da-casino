@@ -184,13 +184,13 @@ Field types the generic form-builder knows how to render:
   - "room_exits" -- a repeatable list of {room_id, label}, room_id a <select> sourced live from
     rooms.ROOMS.
   - "room_commands" -- a repeatable list of {key, kind, label, const_args?, modal_title?,
-    input_label?, closes_hub?}. key is a <select> sourced live from room_commands.COMMANDS (the
+    input_label?, closes_hub?, private?}. key is a <select> sourced live from room_commands.COMMANDS (the
     real command keys bot.py has registered); kind is a fixed none/amount <select>, matching
     rooms._COMMAND_KINDS. const_args is one comma-separated text input, split into a list at parse
     time (same "flatten to one text input" idea as "materials"' qty column). modal_title/
     input_label only matter when kind is "amount" -- hidden client-side otherwise, same
-    show-only-what's-relevant idea as a trigger row's per-type param visibility. closes_hub is a
-    checkbox.
+    show-only-what's-relevant idea as a trigger row's per-type param visibility. closes_hub and
+    private (replies only the clicker sees) are checkboxes.
 
 An "enum" field with "required": False gets a blank leading option (selectable, and the default
 when no value is set) -- required ones don't, since a real select never needs to represent "no

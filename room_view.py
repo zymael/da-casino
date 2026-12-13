@@ -163,16 +163,17 @@ class RoomView(discord.ui.View):
             command_callback = room_commands.COMMANDS[command["key"]]
             const_args = tuple(command.get("const_args", ()))
             closes_hub = command.get("closes_hub", False)
+            private = command.get("private", False)
             if command["kind"] == "amount":
                 button = hub_ui.AmountButton(
                     command["label"], discord.ButtonStyle.primary, 0, command_callback,
                     command["modal_title"], command["input_label"],
-                    closes_hub=closes_hub, const_args=const_args,
+                    closes_hub=closes_hub, const_args=const_args, private=private,
                 )
             else:
                 button = hub_ui.NoArgButton(
                     command["label"], discord.ButtonStyle.primary, 0, command_callback,
-                    closes_hub=closes_hub, const_args=const_args,
+                    closes_hub=closes_hub, const_args=const_args, private=private,
                 )
             self._add(button)
 

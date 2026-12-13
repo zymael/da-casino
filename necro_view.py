@@ -125,7 +125,7 @@ class ConfirmView(discord.ui.View):
     async def _confirm(self, interaction: discord.Interaction):
         self._disable_all()
         await interaction.response.edit_message(view=self)
-        await self.on_confirm(hub_ui.InteractionContext(interaction))
+        await self.on_confirm(hub_ui.InteractionContext(interaction, hub_ui.is_private(interaction)))
 
     async def _cancel(self, interaction: discord.Interaction):
         self._disable_all()
@@ -161,7 +161,7 @@ class _CallbackSelect(discord.ui.Select):
         self.disabled = True
         await interaction.response.edit_message(view=self.view)
         self.view.stop()
-        await self.on_pick(hub_ui.InteractionContext(interaction), self.values[0])
+        await self.on_pick(hub_ui.InteractionContext(interaction, hub_ui.is_private(interaction)), self.values[0])
 
 
 def build_spell_picker(

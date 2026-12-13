@@ -3718,6 +3718,7 @@ def _render_room_command_row(prefix: str, command: dict) -> str:
     )
     const_args = ", ".join(command.get("const_args", []))
     checked = " checked" if command.get("closes_hub") else ""
+    private_checked = " checked" if command.get("private") else ""
     return (
         f'<div class="row-group">'
         f'<label>key<select name="{prefix}_key" required>{key_options}</select></label>'
@@ -3731,6 +3732,8 @@ def _render_room_command_row(prefix: str, command: dict) -> str:
         f'<label data-amount-only>input_label<input type="text" name="{prefix}_input_label" '
         f'value="{html.escape(command.get("input_label", ""))}"></label>'
         f'<label class="checkbox-label"><input type="checkbox" name="{prefix}_closes_hub"{checked}> closes_hub</label>'
+        f'<label class="checkbox-label" title="replies only the clicking player can see">'
+        f'<input type="checkbox" name="{prefix}_private"{private_checked}> private</label>'
         f'<button type="button" class="remove-row" data-remove-row>✕ Remove</button></div>'
     )
 
@@ -4332,6 +4335,8 @@ def _parse_field(field: dict, form: dict) -> tuple | None:
                 command["input_label"] = input_label
             if form.get(f"{prefix}_closes_hub") == "on":
                 command["closes_hub"] = True
+            if form.get(f"{prefix}_private") == "on":
+                command["private"] = True
             room_command_list.append(command)
         return (name, room_command_list)
 

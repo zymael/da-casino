@@ -3321,16 +3321,17 @@ async def _enlist(ctx):
         f"You can now free stolen horses from anyone's stable and send them home (`!raid`, then 🐴 Liberate). "
         f"Each one you free is worth {covenants.LIBERATE_GRACE} Grace.",
     ]
+    await ctx.send("\n".join(lines))
     if before == covenants.GLUE:
         robes = (await asyncio.to_thread(db.get_inventory, guild_id, user_id)).get(covenants.BATHROBE_ITEM, 0)
         if robes:
             await asyncio.to_thread(db.consume_inventory_item, guild_id, user_id, covenants.BATHROBE_ITEM, robes)
-        lines.append(
+        # An announcement: public even when the rest of the enlisting happened privately (/play).
+        await getattr(ctx, "public_send", ctx.send)(
             f"📢 **{name} has walked out of the Back Rooms for good.** The Goo takes the slimy bathrobe on the very "
             f"tip of one pseudopod and drops it in the trash. Somewhere at Greener Pastures, the caretaker crosses "
             f"a name out of the ledger."
         )
-    await ctx.send("\n".join(lines))
     await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["covenant_milf"])
 
 
