@@ -509,6 +509,14 @@ ACHIEVEMENTS = [
         "reward": 1,
     },
     {
+        "kind": "covenant_glue",
+        "scope": "personal",
+        "emoji": "📜",
+        "name": "Fine Print",
+        "description": "Sign the caretaker's ledger and join the Greener Pastures Memorial Society. Did you read it first? Nobody does.",
+        "reward": 25,
+    },
+    {
         "kind": "necro_raise",
         "scope": "personal",
         "emoji": "👻",

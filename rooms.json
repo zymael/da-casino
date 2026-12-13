@@ -258,6 +258,11 @@
         "label": "\ud83e\udea6 The Graveyard"
       },
       {
+        "key": "initiate",
+        "kind": "none",
+        "label": "\ud83d\udcdc Sign the Ledger"
+      },
+      {
         "key": "glue",
         "kind": "none",
         "label": "\u26b1\ufe0f Lay a Horse to Rest"

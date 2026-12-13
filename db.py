@@ -2097,6 +2097,58 @@ def glue_horse(
         conn.close()
 
 
+def join_covenant(
+    guild_id: int, user_id: int, covenant_key: str, joined_key: str, covenant: int, now: int,
+) -> int:
+    """Puts user_id in `covenant` (covenants.COVENANT_FLAG), stamping joined_key, in one
+    transaction. Returns the covenant they were in before (0 for none), so the caller can tell a
+    fresh join from a no-op or a defection."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        before = _flag_value(conn, guild_id, user_id, covenant_key)
+        if before != covenant:
+            _write_flag(conn, guild_id, user_id, covenant_key, covenant)
+            _write_flag(conn, guild_id, user_id, joined_key, now)
+        conn.commit()
+        return before
+    finally:
+        conn.close()
+
+
+def backfill_glue_covenant(covenant_key: str, joined_key: str, glue: int, marker_key: str, cast_like: str) -> int:
+    """One time per guild: everyone who glued a horse (glued_from_flag) or ever cast a spell
+    (cast_like, a LIKE pattern over necromancy.cast_last_flag keys) before covenants existed joins
+    Glue, unless they're already in a covenant. marker_key at GUILD_FLAG_USER records that a guild
+    is done, so a later restart never re-enrolls someone who's left since. Returns how many joined."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        guilds = [g for (g,) in conn.execute("SELECT DISTINCT guild_id FROM flags")]
+        joined = 0
+        for guild_id in guilds:
+            if _flag_value(conn, guild_id, GUILD_FLAG_USER, marker_key):
+                continue
+            gluers = {v for (v,) in conn.execute(
+                "SELECT value FROM flags WHERE guild_id = ? AND user_id = ? AND key LIKE 'necro:glued_from:%' AND value != 0",
+                (guild_id, GUILD_FLAG_USER),
+            )}
+            casters = {u for (u,) in conn.execute(
+                "SELECT user_id FROM flags WHERE guild_id = ? AND key LIKE ? AND value != 0", (guild_id, cast_like),
+            )}
+            now = int(datetime.now().timestamp())
+            for user_id in (gluers | casters) - {GUILD_FLAG_USER}:
+                if not _flag_value(conn, guild_id, user_id, covenant_key):
+                    _write_flag(conn, guild_id, user_id, covenant_key, glue)
+                    _write_flag(conn, guild_id, user_id, joined_key, now)
+                    joined += 1
+            _write_flag(conn, guild_id, GUILD_FLAG_USER, marker_key, 1)
+        conn.commit()
+        return joined
+    finally:
+        conn.close()
+
+
 def prepare_spell(
     guild_id: int, user_id: int, *, item_id: str, cost: int, now: int, cooldown_seconds: int,
     last_key: str, prepared_key: str, grade_key: str, grade_value: int, expires_at: int,

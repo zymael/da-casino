@@ -511,19 +511,20 @@ def heat_text(expiries: list[int]) -> str:
 
 def op_chance(
     op: Operation, operative_stat: float, guard: float, heat_level: int, sentry_on_duty: bool, bonus: float = 0.0,
-    facility_tier: int = 0,
+    facility_tier: int = 0, covenant_bonus: float = 0.0,
 ) -> float:
     """bonus is JOB_INTEL_BONUS when the operative holds a spy's intel; it still can't push past
-    the op's own max_chance. operative_stat/guard only count for horse ops (op.op_stat set);
-    facility_tier only counts for the arsonist."""
-    chance = op.base + bonus - heat_level * HEAT_PENALTY
+    the op's own max_chance. covenant_bonus (covenants.thief_bonus) raises both the odds and that
+    ceiling. operative_stat/guard only count for horse ops (op.op_stat set); facility_tier only
+    counts for the arsonist."""
+    chance = op.base + bonus + covenant_bonus - heat_level * HEAT_PENALTY
     if op.op_stat is not None:
         chance += (operative_stat - guard) * OP_STAT_SWING
     if op.id == "arsonist":
         chance -= facility_tier * ARSON_PENALTY_PER_TIER
     if sentry_on_duty:
         chance -= SENTRY_PENALTY
-    return max(op.min_chance, min(op.max_chance, chance))
+    return max(op.min_chance, min(op.max_chance + covenant_bonus, chance))
 
 
 def defender_lineup(

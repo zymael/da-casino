@@ -93,6 +93,50 @@ def build_glue_confirm(user_id: int, horse_index: int, on_confirm) -> discord.ui
     return GlueConfirmView(user_id, horse_index, on_confirm)
 
 
+class ConfirmView(discord.ui.View):
+    """A yes/no only `user_id` can press: yes calls the async `on_confirm(ctx)`, no just edits in
+    `cancel_message`. For !initiate and anything else with a point of no return."""
+
+    def __init__(self, user_id: int, on_confirm, confirm_label: str, emoji: str | None, cancel_label: str,
+                 cancel_message: str, reject_message: str):
+        super().__init__(timeout=120)
+        self.user_id = user_id
+        self.on_confirm = on_confirm
+        self.cancel_message = cancel_message
+        self.reject_message = reject_message
+        confirm = discord.ui.Button(label=confirm_label, emoji=emoji, style=discord.ButtonStyle.danger)
+        cancel = discord.ui.Button(label=cancel_label, style=discord.ButtonStyle.secondary)
+        confirm.callback = self._confirm
+        cancel.callback = self._cancel
+        self.add_item(confirm)
+        self.add_item(cancel)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(self.reject_message, ephemeral=True)
+            return False
+        return True
+
+    def _disable_all(self):
+        for item in self.children:
+            item.disabled = True
+        self.stop()
+
+    async def _confirm(self, interaction: discord.Interaction):
+        self._disable_all()
+        await interaction.response.edit_message(view=self)
+        await self.on_confirm(hub_ui.InteractionContext(interaction))
+
+    async def _cancel(self, interaction: discord.Interaction):
+        self._disable_all()
+        await interaction.response.edit_message(content=self.cancel_message, view=self)
+
+
+def build_confirm(user_id: int, on_confirm, confirm_label: str, emoji: str | None, cancel_label: str,
+                  cancel_message: str, reject_message: str) -> discord.ui.View:
+    return ConfirmView(user_id, on_confirm, confirm_label, emoji, cancel_label, cancel_message, reject_message)
+
+
 class _OwnerOnlyView(discord.ui.View):
     def __init__(self, user_id: int, reject_message: str = "Get your own Ectoglue."):
         super().__init__(timeout=300)

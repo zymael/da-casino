@@ -71,6 +71,7 @@ from mancala_view import (
 import moon
 import necro_view
 import necromancy
+import covenants
 import npcs
 import quests
 import ranch_view
@@ -151,7 +152,7 @@ HELP_CATEGORIES = [
     ("🤝 Challenges", ["duel", "mancala", "connect4", "icebreak", "uno"]),
     ("🐎 Horse Racing", ["horserace", "horses", "stable", "buyhorse", "buyfoal", "renamehorse", "train", "trainall", "facility", "boost", "horseequip", "givehorse"]),
     ("⚔️ War", ["war", "raid", "sentry", "pvp"]),
-    ("🪦 Greener Pastures", ["graveyard", "pray", "glue", "cast"]),
+    ("🪦 Greener Pastures", ["graveyard", "pray", "initiate", "glue", "cast"]),
     ("🗡️ Dungeon", ["class", "skills", "combathelp", "delve", "inn", "inventory", "equipment", "craft", "smash", "journal"]),
     ("☢️ Mane-hay-tan Project", ["manhattan", "donate", "launch"]),
     ("🏆 Achievements", ["achievements"]),
@@ -457,6 +458,7 @@ async def stats_cmd(ctx, member: discord.Member = None):
     luck = await asyncio.to_thread(housing.get_effective_luck, guild_id, user_id)
     duel_rating = await asyncio.to_thread(db.get_duel_rating, guild_id, user_id)
     curse = await asyncio.to_thread(db.get_flag, guild_id, user_id, necromancy.CURSE_FLAG)
+    covenant = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG)
 
     embed = discord.Embed(title=f"📊 {target.display_name}'s Stats", color=discord.Color.blurple())
     embed.add_field(name="Balance", value=f"{balance} {currency}", inline=True)
@@ -466,6 +468,8 @@ async def stats_cmd(ctx, member: discord.Member = None):
         name=f"{necromancy.standing_emoji(curse)} {'Grace' if curse < 0 else 'Curse'}",
         value=f"{abs(curse)}: {necromancy.curse_title(curse)}", inline=True,
     )
+    if covenant:
+        embed.add_field(name="📜 Covenant", value=covenants.name(covenant), inline=True)
     embed.add_field(name="⚔️ Duel Rating", value=str(duel_rating), inline=True)
     embed.add_field(name="🍕 Pizzas Bought", value=str(pizzas_bought), inline=True)
     embed.add_field(name="🏆 Achievements", value=f"{achievement_count} unlocked", inline=True)
@@ -2558,9 +2562,14 @@ async def _raid_resolve(
     now = int(time.time())
     job_intel_key = db.job_intel_flag(member.id)
     job_intel = op.id != "spy" and await asyncio.to_thread(db.get_flag, guild_id, user_id, job_intel_key) > now
+    covenant_bonus = 0.0
+    if op.id == "thief":
+        covenant_bonus = covenants.thief_bonus(
+            await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG)
+        )
     chance = war.op_chance(
         op, operative_stat, guard, len(await _heat(guild_id, user_id, now)), sentry is not None,
-        war.JOB_INTEL_BONUS if job_intel else 0.0, facility_tier,
+        war.JOB_INTEL_BONUS if job_intel else 0.0, facility_tier, covenant_bonus,
     )
 
     status, remaining = await asyncio.to_thread(
@@ -2593,7 +2602,8 @@ async def _raid_resolve(
         await asyncio.to_thread(db.set_flag, guild_id, member.id, op.immune_flag, now + war.OP_IMMUNITY_SECONDS)
     if not success:
         await asyncio.to_thread(db.set_flag, guild_id, user_id, op.caught_flag, now)
-    odds = f"(Odds were {chance:.0%}, intel included.)" if job_intel else f"(Odds were {chance:.0%}.)"
+    extras = [label for label, on in (("intel", job_intel), ("the Society's help", covenant_bonus)) if on]
+    odds = f"(Odds were {chance:.0%}, {' and '.join(extras)} included.)" if extras else f"(Odds were {chance:.0%}.)"
     landed = await _OP_OUTCOMES[op.id](ctx, member, success, odds, operative, rescue_index)
     if not success:
         await ctx.send(war.heat_text(await _heat(guild_id, user_id, now)))
@@ -2910,8 +2920,7 @@ async def _glue_prompt(ctx, horse_index: int):
 async def _glue_horse(ctx, horse_index: int):
     """Actually renders the horse (the confirmation button's callback)."""
     guild_id, user_id = ctx.guild.id, ctx.author.id
-    if not await quests.room_unlocked(guild_id, user_id, necromancy.ROOM_ID):
-        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+    if await _reject_unless_glue_member(ctx):
         return
     quote = await _glue_quote(guild_id, user_id, horse_index)
     if quote is None:
@@ -2921,7 +2930,7 @@ async def _glue_horse(ctx, horse_index: int):
     curse_gain = necromancy.glue_curse(item_id, not horse["is_foal"])
     status = await asyncio.to_thread(
         db.glue_horse, guild_id, user_id, horse_index, item_id, amount,
-        int(time.time()) - war.RESCUE_WINDOW_SECONDS, necromancy.CURSE_FLAG, curse_gain,
+        int(time.time()) - covenants.GLUE_LEDGER_SECONDS, necromancy.CURSE_FLAG, curse_gain,
     )
     if status == "not_owner":
         await ctx.send("That horse isn't yours anymore.")
@@ -2930,7 +2939,7 @@ async def _glue_horse(ctx, horse_index: int):
         await ctx.send(
             f"🛟 The caretaker checks a ledger and frowns. Someone's still looking for **{horse['name']}**. "
             f"Greener Pastures won't take a horse until its old owner has tried a rescue, or "
-            f"{war.RESCUE_WINDOW_SECONDS // 86400} days have passed since the theft."
+            f"{covenants.GLUE_LEDGER_SECONDS // 86400} days have passed since the theft."
         )
         return
     smokestacks, reaction = necromancy.SEND_OFF[item_id]
@@ -2961,12 +2970,74 @@ async def _curse_line(guild_id: int, user_id: int, change: int) -> str:
     return necromancy.standing_change_line(curse, change)
 
 
+async def _reject_unless_glue_member(ctx) -> bool:
+    """Gluing and casting need the Back Rooms (the bathrobe) and a signed ledger. Sends why and
+    returns True if this player can't."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, necromancy.ROOM_ID):
+        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+        return True
+    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.GLUE:
+        await ctx.send(
+            "🕯️ The caretaker puts one hand flat on the counter. \"Members only, I'm afraid. "
+            "Sign the ledger first.\" (`!initiate`)"
+        )
+        return True
+    return False
+
+
+@bot.command(name="initiate", brief="Sign the caretaker's ledger and join the Greener Pastures Memorial Society.")
+async def initiate_cmd(ctx):
+    """Join the Glue covenant in the Back Rooms. Members can lay horses to rest and cast spells,
+    steal horses better, and the caretaker takes stolen horses sooner."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, necromancy.ROOM_ID):
+        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+        return
+    current = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG)
+    if current == covenants.GLUE:
+        await ctx.send("📜 You've already signed. Your name is still a little wet on the page.")
+        return
+    society = covenants.NAMES[covenants.GLUE]
+    await ctx.send(
+        f"📜 The caretaker slides a ledger across the desk. Every line is a name, and next to every name, "
+        f"a list of horses. \"Members of the {society} only, past this point. Sign, and the vats are yours. "
+        f"So are the stolen ones.\" He taps the pen. It isn't ink.",
+        view=necro_view.build_confirm(
+            user_id, _initiate, "Sign the ledger", "📜", "Not yet",
+            "You put the pen down. The caretaker doesn't look surprised. He looks patient.",
+            "That isn't your name to sign.",
+        ),
+    )
+
+
+async def _initiate(ctx):
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, necromancy.ROOM_ID):
+        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+        return
+    before = await asyncio.to_thread(
+        db.join_covenant, guild_id, user_id, covenants.COVENANT_FLAG, covenants.JOINED_FLAG,
+        covenants.GLUE, int(time.time()),
+    )
+    if before == covenants.GLUE:
+        await ctx.send("📜 You've already signed. Your name is still a little wet on the page.")
+        return
+    await ctx.send(
+        f"📜 {ctx.author.display_name} signs the ledger. The pen is warm. Somewhere down in the vats, "
+        f"something whinnies once and goes quiet. Welcome to the **{covenants.name(covenants.GLUE)}**.\n"
+        f"You can now lay horses to rest (`!glue`) and cast spells (`!cast`). Your Horse Thief odds go up "
+        f"{covenants.GLUE_THIEF_BONUS:.0%}, and the caretaker will take a stolen horse after "
+        f"{covenants.GLUE_LEDGER_SECONDS // 86400} days."
+    )
+    await achievements.try_award_many(ctx.send, guild_id, user_id, ctx.author.display_name, ["covenant_glue"])
+
+
 @bot.command(name="glue", aliases=["laytorest"], brief="Lay one of your horses to rest for Ectoglue. Permanent.")
 async def glue_cmd(ctx, number: int = None):
     """Lay one of your horses to rest at Greener Pastures: !glue <number>, or plain !glue to pick
     from a dropdown. Permanent, even for legends. You get Ectoglue for it."""
-    if not await quests.room_unlocked(ctx.guild.id, ctx.author.id, necromancy.ROOM_ID):
-        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+    if await _reject_unless_glue_member(ctx):
         return
     if number is None:
         owned = await asyncio.to_thread(db.get_ranch_horses, ctx.guild.id, ctx.author.id)
@@ -3131,8 +3202,7 @@ async def cast_cmd(ctx, spell_id: str = None):
     """Prepare a necromancy spell with Ectoglue: !cast, or !cast <spell id>. It takes effect in your
     next war, attacking or defending. Better Ectoglue, stronger spell."""
     guild_id, user_id = ctx.guild.id, ctx.author.id
-    if not await quests.room_unlocked(guild_id, user_id, necromancy.ROOM_ID):
-        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+    if await _reject_unless_glue_member(ctx):
         return
     if spell_id is not None:
         await _cast_choose_grade(ctx, spell_id.lower())
@@ -3242,8 +3312,7 @@ async def _cast_choose_ghost(ctx, spell_id: str, grade: int):
 
 async def _cast_spell(ctx, spell_id: str, grade: int, ghost_index: int | None = None):
     guild_id, user_id = ctx.guild.id, ctx.author.id
-    if not await quests.room_unlocked(guild_id, user_id, necromancy.ROOM_ID):
-        await ctx.send(rooms.locked_message(necromancy.ROOM_ID))
+    if await _reject_unless_glue_member(ctx):
         return
     spell = necromancy.SPELLS.get(spell_id)
     if spell is None:
@@ -3786,6 +3855,7 @@ room_commands.COMMANDS.update({
     "donate": donate_cmd.callback,
     "manhattan": manhattan_cmd.callback,
     "launch": launch_cmd.callback,
+    "initiate": initiate_cmd.callback,
     "glue": glue_cmd.callback,
     "cast": cast_cmd.callback,
     "graveyard": graveyard_cmd.callback,
@@ -3837,4 +3907,8 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
 
 
 db.init_db()
+db.backfill_glue_covenant(
+    covenants.COVENANT_FLAG, covenants.JOINED_FLAG, covenants.GLUE, covenants.BACKFILL_MARKER,
+    necromancy.cast_last_flag("%"),
+)
 bot.run(TOKEN)
