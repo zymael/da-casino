@@ -397,8 +397,8 @@
         "label": "\ud83c\udf44Gnomish Night Market"
       },
       {
-        "room_id": "the_pasture",
-        "label": "\ud83c\udf3c Out Back to the Pasture"
+        "room_id": "the_meadow",
+        "label": "\ud83c\udf3c Out Back to the Meadow"
       }
     ],
     "commands": [
@@ -420,16 +420,16 @@
     ]
   },
   {
-    "id": "the_pasture",
-    "name": "🌼 The MILF Pasture",
+    "id": "the_meadow",
+    "name": "🌼 The MILF Meadow",
     "description": "Out behind the Goo's store, past a gate with a hand-painted sign that says NO GLUE, there's a meadow that goes on forever. Every horse out here is retired, spoiled rotten, and in absolutely no hurry.",
-    "background_path": "assets/pasture/pasture.png",
+    "background_path": "assets/meadow/meadow.png",
     "unlock_trigger": {
       "type": "flag_below",
       "key": "necro:curse",
       "value": 20
     },
-    "locked_message": "🌼 Every horse in the pasture lifts its head at once and stares at you. Then, very slowly, they all walk to the far side of the field. Something on you smells like Greener Pastures.",
+    "locked_message": "🌼 Every horse in the meadow lifts its head at once and stares at you. Then, very slowly, they all walk to the far side of the field. Something on you smells like Greener Pastures.",
     "exits": [
       {
         "room_id": "goo_store",
@@ -438,7 +438,7 @@
     ],
     "commands": [
       {
-        "key": "pasture",
+        "key": "meadow",
         "kind": "none",
         "label": "🐴 Visit the Horses"
       },

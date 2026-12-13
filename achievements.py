@@ -533,15 +533,15 @@ ACHIEVEMENTS = [
         "reward": 50,
     },
     {
-        "kind": "pasture_retire",
+        "kind": "meadow_retire",
         "scope": "personal",
         "emoji": "🌼",
         "name": "Actually Went to a Farm Upstate",
-        "description": "Retire a horse to the MILF pasture. It really is in a better place. Just the one, with flowers.",
+        "description": "Retire a horse to the MILF meadow. It really is in a better place. Just the one, with flowers.",
         "reward": 25,
     },
     {
-        "kind": "pasture_treat",
+        "kind": "meadow_treat",
         "scope": "personal",
         "emoji": "🍎",
         "name": "Who's a Good Horse",

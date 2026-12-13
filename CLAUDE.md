@@ -143,7 +143,7 @@ Liberate. Signing the Glue ledger as a MILF member is the betrayal; there's no h
 deeds (Liberate) ignores prayer's Grace cap (`necromancy.PRAY_GRACE_FLOOR`). MILF members spend
 Sugar Cubes on blessings (`blessings.py`/`milf_blessings.json`), applied alongside spells in a war.
 
-**The Pasture** (`pasture.py`, room `the_pasture`): `!retire` is the alive alternative to `!glue`.
+**The Meadow** (`meadow.py`, room `the_meadow`): `!retire` is the alive alternative to `!glue`.
 A retired horse keeps its row with `retired_at` set and `owner_id` NULL, exactly like a glued one
 does with `glued_at`. Any query that treats an ownerless horse as a guild roster horse (racing,
 buying) must also skip `retired_at IS NOT NULL`, the way it already skips glued ones.

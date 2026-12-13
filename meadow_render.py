@@ -1,9 +1,9 @@
-"""!pasture's picture: every retiree out in the meadow (pasture.BG_PATH), wearing whatever it
+"""!meadow's picture: every retiree out in the meadow (meadow.BG_PATH), wearing whatever it
 retired in. Each horse has its own spot, the same one every time (seeded by its index), so it reads
 like a favorite place rather than a random scatter. Further down the field is closer to the
 camera, so lower horses are drawn bigger and on top.
 
-Returns None if the background art isn't there, so !pasture falls back to text instead of breaking.
+Returns None if the background art isn't there, so !meadow falls back to text instead of breaking.
 """
 
 import io
@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import horse_clothes
 import horserace_render
-import pasture
+import meadow
 
 GRID_ROWS, GRID_COLS = 4, 4
 MAX_SHOWN = GRID_ROWS * GRID_COLS
@@ -28,12 +28,12 @@ def _clothes_tuple(worn: dict[str, str]) -> tuple[str, ...]:
     return tuple(worn[slot] for slot in horse_clothes.CLOTHES_SLOTS if slot in worn)
 
 
-def render_pasture(retirees: list[dict], clothes: dict[int, dict[str, str]], highlight_owner: int | None = None) -> io.BytesIO | None:
+def render_meadow(retirees: list[dict], clothes: dict[int, dict[str, str]], highlight_owner: int | None = None) -> io.BytesIO | None:
     """retirees: db.get_retired_horses dicts. The highlighted owner's horses (the viewer's own) are
     always among the ones shown when there are more than MAX_SHOWN."""
-    if not os.path.exists(pasture.BG_PATH):
+    if not os.path.exists(meadow.BG_PATH):
         return None
-    base = Image.open(pasture.BG_PATH).convert("RGBA")
+    base = Image.open(meadow.BG_PATH).convert("RGBA")
     width, height = base.size
     shown = sorted(retirees, key=lambda r: (r.get("retired_by") != highlight_owner, r["retired_at"] or ""))[:MAX_SHOWN]
     # Spots: the field is a GRID_ROWS x GRID_COLS grid. Longest-retired horses claim theirs first

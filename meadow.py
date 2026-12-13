@@ -1,5 +1,5 @@
-"""The Pasture -- pure rules, no Discord (bot.py's !retire / !pasture / !treat are the commands,
-pasture_render.py draws it). MILF's alive alternative to the glue factory: instead of
+"""The Meadow -- pure rules, no Discord (bot.py's !retire / !meadow / !treat are the commands,
+meadow_render.py draws it). MILF's alive alternative to the glue factory: instead of
 rendering an old horse into Ectoglue, !retire sends it to live out its days in a meadow behind the
 Goo's store (ROOM_ID). It's out of your stable for good and never races again, but it's alive, it
 keeps its clothes, it can never be raised by necromancy (it was never glued), and anyone can visit.
@@ -16,15 +16,15 @@ State: the horses row's retired_at column + flags (db.retired_by_flag, treats_fl
 
 import random
 
-ROOM_ID = "the_pasture"
-BG_PATH = "assets/pasture/pasture.png"
+ROOM_ID = "the_meadow"
+BG_PATH = "assets/meadow/meadow.png"
 
 RETIRE_GRACE = 2
 RETIRE_SUGAR = 2
 TREAT_COOLDOWN_SECONDS = 24 * 3600
 TREAT_GRACE = 1
 TREAT_GRACE_CAP = 10
-TREAT_LAST_FLAG = "pasture:treat:last"  # on the visiting player's row
+TREAT_LAST_FLAG = "meadow:treat:last"  # on the visiting player's row
 FRIEND_TREATS = 30
 
 # (treats needed, line) -- the highest one reached is the retiree's mood. {name}/{friend} filled in.
@@ -49,12 +49,12 @@ TREAT_REACTIONS = (
 
 def treats_flag(horse_index: int) -> str:
     """At GUILD_FLAG_USER: how many treats this retiree has ever been given, by anyone."""
-    return f"pasture:treats:{horse_index}"
+    return f"meadow:treats:{horse_index}"
 
 
 def best_friend(horse_index: int, retirees: list[dict]) -> dict | None:
     """The retiree this one hangs out with: the same pick every time (seeded by its index), from
-    whoever else is in the pasture, or None if it's alone out there."""
+    whoever else is in the meadow, or None if it's alone out there."""
     others = sorted((r for r in retirees if r["horse_index"] != horse_index), key=lambda r: r["horse_index"])
     if not others:
         return None
