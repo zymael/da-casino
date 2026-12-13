@@ -137,8 +137,28 @@ def _composite_ghost(base: Image.Image, ghost_path: str) -> Image.Image:
     return Image.alpha_composite(base, layer)
 
 
+def _composite_poster(base: Image.Image, poster: dict) -> None:
+    """Sticks one wall_posters.json spot onto the banner in place: the art trimmed to what's
+    actually drawn, scaled to the spot's height, tilted by its angle, top-left at (x, y)."""
+    art = Image.open(poster["image_path"]).convert("RGBA")
+    bbox = art.getbbox()
+    if bbox:
+        art = art.crop(bbox)
+    height = poster["height"]
+    width = max(1, round(art.width * height / art.height))
+    art = art.resize((width, height), Image.LANCZOS)
+    if poster.get("angle"):
+        art = art.rotate(poster["angle"], resample=Image.BICUBIC, expand=True)
+    # Pasted onto an empty layer, since alpha_composite refuses a source that runs off the edge
+    # (a poster hanging half out of frame is fine).
+    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    layer.paste(art, (poster["x"], poster["y"]))
+    base.alpha_composite(layer)
+
+
 def render_room_banner(
     banner_path: str, sprite_paths: list[str] = (), irradiated: bool = False, ghost_path: str | None = None,
+    posters: list[dict] = (),
 ) -> io.BytesIO:
     """The plain banner, with every currently-present NPC's portrait sprite (if any) composited on
     in order -- no dialogue bubble, unlike render_npc_dialogue. Used for a room's resting/default
@@ -147,8 +167,11 @@ def render_room_banner(
     sprite so this works uniformly for any room regardless of how many present NPCs have a
     sprite_path -- room_view.py is what actually decides who's present and passes their paths in,
     this function has no idea what a "princess" or a "quest" is. `ghost_path`, when given, adds a
-    haunting's ghost on top (see _composite_ghost) -- room_view decides when, this just draws it."""
+    haunting's ghost on top (see _composite_ghost) -- room_view decides when, this just draws it.
+    `posters` (wall_posters.pick's entries) go on the wall first, under everyone."""
     base = Image.open(banner_path).convert("RGBA")
+    for poster in posters:
+        _composite_poster(base, poster)
     for sprite_path in sprite_paths:
         sprite = Image.open(sprite_path).convert("RGBA")
         base.alpha_composite(sprite)

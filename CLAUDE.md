@@ -105,6 +105,11 @@ add a separate code-side enabled flag next to it. A locked room can also set `lo
 exits then stay visible, and clicking one (or typing a gated command, via `rooms.locked_message`)
 shows that hint instead of moving the player. `RoomExitButton` re-checks the lock at click time.
 
+**Wall posters** (`wall_posters.py`/`wall_posters.json`, admin "Wall Posters"): one entry is one
+spot on one room's wall (image, x/y/height/angle, `chance`, `enabled`). Each enabled spot rolls on
+every room view and is drawn under the NPCs. Event art is switched off with `enabled`, not deleted.
+MILF flyers never go in Greener Pastures rooms (enemy territory).
+
 **Monster drops can be quest items** (`"kind": "quest_item"`) that drop for anyone, quest or not —
 distinct from a quest's `turn_in_item` + `drop_monster`, which only drops while that stage is
 waiting on it (`quests.roll_item_drop`) and gets consumed on turn-in.

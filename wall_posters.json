@@ -1,0 +1,101 @@
+[
+  {
+    "id": "milf_kreachur_emporium",
+    "room_id": "kreachur_emporium",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 25,
+    "y": 175,
+    "height": 70,
+    "angle": -4,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_gnome_market_sewer",
+    "room_id": "gnome_market_sewer",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 30,
+    "y": 150,
+    "height": 55,
+    "angle": 6,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_pizza_palace",
+    "room_id": "pizza_palace",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 470,
+    "y": 262,
+    "height": 48,
+    "angle": 3,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_ranch",
+    "room_id": "ranch",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 385,
+    "y": 263,
+    "height": 34,
+    "angle": -2,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_rv_park",
+    "room_id": "rv_park",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 520,
+    "y": 262,
+    "height": 40,
+    "angle": -5,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_town_square",
+    "room_id": "town_square",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 500,
+    "y": 240,
+    "height": 50,
+    "angle": 3,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_casino",
+    "room_id": "casino",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 540,
+    "y": 195,
+    "height": 45,
+    "angle": 5,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_goo_store",
+    "room_id": "goo_store",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 300,
+    "y": 40,
+    "height": 48,
+    "angle": 2,
+    "chance": 0.3,
+    "enabled": true
+  },
+  {
+    "id": "milf_dungeon",
+    "room_id": "dungeon",
+    "image_path": "assets/posters/milf_poster.png",
+    "x": 440,
+    "y": 175,
+    "height": 50,
+    "angle": 4,
+    "chance": 0.3,
+    "enabled": true
+  }
+]

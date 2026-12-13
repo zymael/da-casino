@@ -224,6 +224,7 @@ import quests
 import room_commands
 import room_view
 import rooms
+import wall_posters
 import war
 
 # Every trigger type across quests.TRIGGER_SCHEMAS only ever uses these param names -- unlike
@@ -1668,6 +1669,50 @@ CONTENT_TYPES = {
             {
                 "name": "burn_own_luck", "type": "int", "required": False, "min": 0, "group": "Luck",
                 "hint": "optional -- Luck the caster loses when the war starts: a price, so it doesn't scale",
+            },
+        ],
+    },
+    "wall_posters": {
+        "label": "Wall Posters",
+        "category": STORY_CONTENT,
+        "icon": "📌",
+        "json_path": "wall_posters.json",
+        "module": wall_posters,
+        "registry_attr": "WALL_POSTERS",
+        "loader": wall_posters._load,
+        "list_columns": ["id", "room_id", "chance", "enabled"],
+        "fields": [
+            {"name": "id", "type": "str", "required": True, "group": "Identity"},
+            {
+                "name": "room_id", "type": "enum", "required": True, "group": "Identity",
+                "choices": lambda: sorted(rooms.ROOMS.keys()),
+                "hint": "whose wall this spot is on",
+            },
+            {"name": "image_path", "type": "image", "required": True, "subdir": "posters", "group": "Identity"},
+            {
+                "name": "enabled", "type": "bool", "required": False, "default": True, "group": "Showing",
+                "hint": "untick to take this spot down (e.g. when an event ends) without losing its placement",
+            },
+            {
+                "name": "chance", "type": "float", "required": True, "min": 0, "group": "Showing",
+                "hint": "0-1 chance it's up each time the room is opened (every spot rolls on its own)",
+            },
+            {
+                "name": "x", "type": "int", "required": True, "min": 0, "group": "Placement",
+                "hint": "left edge on the 640x480 room picture",
+            },
+            {
+                "name": "y", "type": "int", "required": True, "min": 0, "group": "Placement",
+                "hint": "top edge on the 640x480 room picture",
+            },
+            {
+                "name": "height", "type": "int", "required": True, "min": 8, "group": "Placement",
+                "hint": "how tall it's drawn, in pixels (width follows the art's shape; blank edges are trimmed first)",
+            },
+            {
+                "name": "angle", "type": "float", "required": False, "group": "Placement",
+                "hint": f"optional tilt in degrees, -{wall_posters.MAX_ANGLE} to {wall_posters.MAX_ANGLE} "
+                        "(positive leans left). Drawn under the room's NPCs",
             },
         ],
     },

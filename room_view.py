@@ -40,6 +40,7 @@ import quests
 import ranch_view
 import room_commands
 import rooms
+import wall_posters
 
 _SPECIALIZATIONS = {
     "casino": casino_view,
@@ -89,7 +90,7 @@ async def build_room_display(
         haunted_by = random.choice(ghosts) if ghosts else None
     buf = await asyncio.to_thread(
         npc_render.render_room_banner, room["background_path"], sprite_paths, irradiated,
-        necromancy.HAUNT_OVERLAY_PATH if haunted_by else None,
+        necromancy.HAUNT_OVERLAY_PATH if haunted_by else None, wall_posters.pick(room_id),
     )
     file = discord.File(buf, filename=filename)
 
