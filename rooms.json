@@ -260,7 +260,8 @@
       {
         "key": "initiate",
         "kind": "none",
-        "label": "\ud83d\udcdc Sign the Ledger"
+        "label": "\ud83d\udcdc Sign the Ledger",
+        "private": true
       },
       {
         "key": "glue",

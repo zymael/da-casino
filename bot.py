@@ -3194,7 +3194,8 @@ async def _initiate(ctx):
         own = [h["horse_index"] for h in await asyncio.to_thread(db.get_glued_horses, guild_id) if h["glued_by"] == user_id]
         for key in [covenants.REDEMPTION_FLAG, covenants.DEED_FLAG] + [covenants.atoned_flag(i) for i in own]:
             await asyncio.to_thread(db.set_flag, guild_id, user_id, key, 0)
-        await ctx.send(
+        # An announcement: public even when the signing happened privately (/play).
+        await getattr(ctx, "public_send", ctx.send)(
             f"📢 **{ctx.author.display_name} has betrayed the Mare Independence Liberation Front.** Across town, "
             f"in a second-hand pet store, every animal goes quiet at once. The Goo takes a little slime "
             f"picture of a hoofprint down off the wall and doesn't say anything. The Goo never says anything."
