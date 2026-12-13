@@ -1,0 +1,69 @@
+[
+  {
+    "id": "warm_blankets",
+    "name": "Warm Blankets",
+    "emoji": "🧣",
+    "description": "Every horse in your army gets a hand-knitted blanket with its name on it. They're a little lumpy. Nobody cares. A horse that knows it's loved is very hard to knock over.",
+    "cost": 2,
+    "cooldown_hours": 24,
+    "grace": 1,
+    "hp_pct": 15
+  },
+  {
+    "id": "pep_talk",
+    "name": "Pep Talk",
+    "emoji": "📣",
+    "description": "The Goo climbs onto a crate in front of your herd and quivers encouragingly for several minutes. Nobody is sure what was said. Everyone feels incredible.",
+    "cost": 2,
+    "cooldown_hours": 24,
+    "grace": 1,
+    "spirit": 20
+  },
+  {
+    "id": "vet_on_call",
+    "name": "Vet on Call",
+    "emoji": "🩺",
+    "description": "A very small, very serious vet with a very large bag rides along to your next war. Whoever goes down gets patched up on the spot and walks it off.",
+    "cost": 3,
+    "cooldown_hours": 36,
+    "grace": 1,
+    "hp_pct": 5,
+    "spare_injuries": 1
+  },
+  {
+    "id": "neighborhood_watch",
+    "name": "Neighborhood Watch",
+    "emoji": "🔦",
+    "description": "The Front sets up folding chairs outside your stable and takes shifts with flashlights and thermoses. Anyone trying a job on you is going to be seen. And waved at.",
+    "cost": 3,
+    "cooldown_hours": 48,
+    "grace": 1,
+    "raid_ward_pct": 15,
+    "ward_hours": 48
+  },
+  {
+    "id": "hold_the_line",
+    "name": "Hold the Line",
+    "emoji": "🤝",
+    "description": "Your herd stands shoulder to shoulder, the way the Front taught them. Charging into them is like charging into a warm, stubborn wall.",
+    "cost": 4,
+    "cooldown_hours": 36,
+    "grace": 2,
+    "grace_required": 15,
+    "hp_pct": 15,
+    "enemy_charge_pct": 10
+  },
+  {
+    "id": "sanctuary",
+    "name": "Sanctuary",
+    "emoji": "🕊️",
+    "description": "Every horse the Front ever brought home turns up to stand behind yours. They don't fight. They just stand there, all of them, and your herd remembers what it's fighting for.",
+    "cost": 5,
+    "cooldown_hours": 48,
+    "grace": 3,
+    "grace_required": 30,
+    "hp_pct": 20,
+    "spirit": 20,
+    "spare_injuries": 1
+  }
+]

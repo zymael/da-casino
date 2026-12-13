@@ -407,6 +407,11 @@
         "key": "enlist",
         "kind": "none",
         "label": "\ud83d\udc34 Join the Front"
+      },
+      {
+        "key": "bless",
+        "kind": "none",
+        "label": "\ud83c\udf6c Blessings"
       }
     ]
   },

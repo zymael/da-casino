@@ -42,6 +42,12 @@
     "description": "A thin, barely-green smear. Whatever horse this came from didn't have much going on, spiritually."
   },
   {
+    "id": "sugar_cube",
+    "name": "Sugar Cube",
+    "emoji": "🍬",
+    "description": "A perfect little cube of sugar, slightly sticky and faintly pink. The Mare Independence Liberation Front hands these out for good deeds. Horses go absolutely feral for them."
+  },
+  {
     "id": "ectoglue",
     "name": "Ectoglue",
     "emoji": "👻",

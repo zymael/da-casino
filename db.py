@@ -2209,6 +2209,64 @@ def backfill_glue_covenant(covenant_key: str, joined_key: str, glue: int, marker
         conn.close()
 
 
+def prepare_blessing(
+    guild_id: int, user_id: int, *, item_id: str, cost: int, now: int, cooldown_seconds: int,
+    last_key: str, curse_key: str, grace_required: int, grace_gain: int,
+    prepared_key: str | None = None, expires_at: int = 0, all_prepared_keys: list[str] = (), max_prepared: int = 0,
+    ward_until_key: str | None = None, ward_pct_key: str | None = None, ward_until: int = 0, ward_pct: int = 0,
+) -> tuple[str, int]:
+    """!bless, in one transaction: checks the caster's Grace (curse_key's value negated) is at
+    least grace_required, the cooldown (last_key), then either prepares a war blessing
+    (prepared_key; not already prepared, fewer than max_prepared live among all_prepared_keys) or
+    raises a ward (ward_*_keys, replacing any current one), spends `cost` of item_id, and adds
+    grace_gain Grace. Returns ("ok", new_curse), ("too_cursed", curse_now), ("cooldown", seconds_left),
+    ("already", 0), ("full", 0) or ("broke", qty_held)."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        curse = _flag_value(conn, guild_id, user_id, curse_key)
+        if -curse < grace_required:
+            conn.rollback()
+            return "too_cursed", curse
+        last = _flag_value(conn, guild_id, user_id, last_key)
+        if last and now - last < cooldown_seconds:
+            conn.rollback()
+            return "cooldown", cooldown_seconds - (now - last)
+        if prepared_key is not None:
+            if _flag_value(conn, guild_id, user_id, prepared_key) > now:
+                conn.rollback()
+                return "already", 0
+            if sum(1 for key in all_prepared_keys if _flag_value(conn, guild_id, user_id, key) > now) >= max_prepared:
+                conn.rollback()
+                return "full", 0
+        row = conn.execute(
+            "SELECT qty FROM inventory WHERE guild_id = ? AND user_id = ? AND item_id = ?", (guild_id, user_id, item_id),
+        ).fetchone()
+        held = row[0] if row else 0
+        if held < cost:
+            conn.rollback()
+            return "broke", held
+        if held == cost:
+            conn.execute("DELETE FROM inventory WHERE guild_id = ? AND user_id = ? AND item_id = ?", (guild_id, user_id, item_id))
+        else:
+            conn.execute(
+                "UPDATE inventory SET qty = qty - ? WHERE guild_id = ? AND user_id = ? AND item_id = ?",
+                (cost, guild_id, user_id, item_id),
+            )
+        _write_flag(conn, guild_id, user_id, last_key, now)
+        if prepared_key is not None:
+            _write_flag(conn, guild_id, user_id, prepared_key, expires_at)
+        if ward_until_key is not None:
+            _write_flag(conn, guild_id, user_id, ward_until_key, ward_until)
+            _write_flag(conn, guild_id, user_id, ward_pct_key, ward_pct)
+        curse -= grace_gain
+        _write_flag(conn, guild_id, user_id, curse_key, curse)
+        conn.commit()
+        return "ok", curse
+    finally:
+        conn.close()
+
+
 def prepare_spell(
     guild_id: int, user_id: int, *, item_id: str, cost: int, now: int, cooldown_seconds: int,
     last_key: str, prepared_key: str, grade_key: str, grade_value: int, expires_at: int,

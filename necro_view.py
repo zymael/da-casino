@@ -164,17 +164,21 @@ class _CallbackSelect(discord.ui.Select):
         await self.on_pick(hub_ui.InteractionContext(interaction), self.values[0])
 
 
-def build_spell_picker(user_id: int, spells: list[tuple[dict, str]], on_pick) -> discord.ui.View:
-    """spells: (spell dict, one-line summary) per option. on_pick(ctx, spell_id)."""
+def build_spell_picker(
+    user_id: int, spells: list[tuple[dict, str]], on_pick, currency: str = "Ectoglue",
+    placeholder: str = "Choose a spell to prepare...",
+) -> discord.ui.View:
+    """spells: (spell dict, one-line summary) per option. on_pick(ctx, spell_id). Also the Front's
+    !bless picker (a blessing has the same id/name/emoji/cost shape), paid in Sugar Cubes."""
     options = [
         discord.SelectOption(
-            label=f"{spell['name']} ({spell['cost']} Ectoglue)"[:100], value=spell["id"],
+            label=f"{spell['name']} ({spell['cost']} {currency})"[:100], value=spell["id"],
             emoji=spell["emoji"], description=summary[:100],
         )
         for spell, summary in spells
     ]
-    view = _OwnerOnlyView(user_id)
-    view.add_item(_CallbackSelect(options, on_pick, "Choose a spell to prepare..."))
+    view = _OwnerOnlyView(user_id, "That isn't yours to pick.")
+    view.add_item(_CallbackSelect(options, on_pick, placeholder))
     return view
 
 

@@ -72,6 +72,7 @@ import moon
 import necro_view
 import necromancy
 import covenants
+import blessings
 import npcs
 import quests
 import ranch_view
@@ -153,7 +154,7 @@ HELP_CATEGORIES = [
     ("🐎 Horse Racing", ["horserace", "horses", "stable", "buyhorse", "buyfoal", "renamehorse", "train", "trainall", "facility", "boost", "horseequip", "givehorse"]),
     ("⚔️ War", ["war", "raid", "sentry", "pvp"]),
     ("🪦 Greener Pastures", ["graveyard", "pray", "initiate", "glue", "cast"]),
-    ("🐴 The Front", ["enlist"]),
+    ("🐴 The Front", ["enlist", "bless"]),
     ("🗡️ Dungeon", ["class", "skills", "combathelp", "delve", "inn", "inventory", "equipment", "craft", "smash", "journal"]),
     ("☢️ Mane-hay-tan Project", ["manhattan", "donate", "launch"]),
     ("🏆 Achievements", ["achievements"]),
@@ -2171,6 +2172,12 @@ async def _prepared_spells(guild_id: int, user_id: int) -> list[necromancy.Prepa
     return necromancy.prepared_spells(flags, int(time.time()))
 
 
+async def _prepared_blessings(guild_id: int, user_id: int) -> list[dict]:
+    """Every Front war blessing this player has ready for their next war."""
+    flags = await asyncio.to_thread(db.get_flags, guild_id, user_id, blessings.prepared_keys())
+    return blessings.prepared_blessings(flags, int(time.time()))
+
+
 async def _make_offering(guild_id: int, side_id: int, side_name: str, army: war.Army, p, horses: dict[int, dict]) -> str:
     """The Offering, for real: picks the weakest horse in the army, glues it (the caster keeps its
     Ectoglue, as with any !glue), then pours its strength into the rest. Returns the line to post."""
@@ -2309,8 +2316,25 @@ async def _war_resolve(ctx, member: discord.Member, horse_indices: list[int]):
             burns.append(f"{names[side]} loses {luck_burned[side]} Luck")
     if burns:
         spell_lines.append(f"🕯️ The dark takes its share: {', '.join(burns)}.")
-    war.apply_spell_effects(attacker_army, defender_army, necromancy.combined_effects(side_spells[war.ATTACKER]))
-    war.apply_spell_effects(defender_army, attacker_army, necromancy.combined_effects(side_spells[war.DEFENDER]))
+    # The Front's blessings, spent the same way. Applied together with the spells so one side's
+    # total still hits the same caps.
+    side_blessings = {
+        war.ATTACKER: await _prepared_blessings(guild_id, attacker_id),
+        war.DEFENDER: await _prepared_blessings(guild_id, member.id),
+    }
+    for side, _other, side_id, side_name, _army in sides:
+        if not side_blessings[side]:
+            continue
+        spell_lines.append(
+            f"🐴 **{side_name}**'s herd is blessed: "
+            + ", ".join(f"{b['emoji']} {b['name']}" for b in side_blessings[side])
+        )
+        for b in side_blessings[side]:
+            await asyncio.to_thread(db.set_flag, guild_id, side_id, blessings.prepared_flag(b["id"]), 0)
+    for army, enemy, side in ((attacker_army, defender_army, war.ATTACKER), (defender_army, attacker_army, war.DEFENDER)):
+        war.apply_spell_effects(army, enemy, blessings.merge_effects(
+            necromancy.combined_effects(side_spells[side]), blessings.combined_effects(side_blessings[side]),
+        ))
     if spell_lines:
         await ctx.send("\n".join(spell_lines))
 
@@ -2319,20 +2343,31 @@ async def _war_resolve(ctx, member: discord.Member, horse_indices: list[int]):
     winner, loser = (ctx.author, member) if attacker_won else (member, ctx.author)
     winner_army, loser_army = (result.attacker, result.defender) if attacker_won else (result.defender, result.attacker)
     spoils = war.roll_spoils()
+    # Vet on Call and friends: that side's knocked-out horses walk it off instead of being injured.
+    spared = {
+        u.horse_index
+        for side, army in ((war.ATTACKER, result.attacker), (war.DEFENDER, result.defender))
+        if blessings.spares_injuries(side_blessings[side])
+        for u in army.units if not u.alive and u.horse_index is not None
+    }
     winner_luck, loser_luck = await asyncio.to_thread(
-        db.apply_war_result, guild_id, winner.id, loser.id, spoils, result.knocked_out_horses(),
+        db.apply_war_result, guild_id, winner.id, loser.id, spoils,
+        [i for i in result.knocked_out_horses() if i not in spared],
         war.injured_until(war.WAR_INJURY_HOURS), member.id if attacker_won else None,
         int(time.time()) + war.LOSER_SHIELD_SECONDS,
     )
     injured_names = [
         u.name for army in (result.attacker, result.defender) for u in army.units
-        if not u.alive and u.horse_index is not None
+        if not u.alive and u.horse_index is not None and u.horse_index not in spared
     ]
     names = {war.ATTACKER: ctx.author.display_name, war.DEFENDER: member.display_name}
     await war_view.present_battle(
         ctx.send, names, result, spoils, winner_luck, loser_luck, injured_names,
         member.display_name if attacker_won else None, content=member.mention,
     )
+    if spared:
+        patched = [u.name for army in (result.attacker, result.defender) for u in army.units if u.horse_index in spared]
+        await ctx.send(f"🩺 The Front's vet patches up {', '.join(f'**{n}**' for n in patched)}. Nobody's hurt.")
     await _update_luck_champion(ctx.guild)
 
     winner_kinds = ["war_victory"] + (["war_on_foot_victory"] if winner_army.on_foot else [])
@@ -2633,6 +2668,10 @@ async def _raid_resolve(
     now = int(time.time())
     job_intel_key = db.job_intel_flag(member.id)
     job_intel = op.id != "spy" and await asyncio.to_thread(db.get_flag, guild_id, user_id, job_intel_key) > now
+    ward_flags = await asyncio.to_thread(
+        db.get_flags, guild_id, member.id, [blessings.WARD_UNTIL_FLAG, blessings.WARD_PCT_FLAG],
+    )
+    ward = blessings.ward_penalty(op.id, ward_flags, now)
     covenant_bonus = 0.0
     if op.id == "thief":
         covenant_bonus = covenants.thief_bonus(
@@ -2640,7 +2679,7 @@ async def _raid_resolve(
         )
     chance = war.op_chance(
         op, operative_stat, guard, len(await _heat(guild_id, user_id, now)), sentry is not None,
-        war.JOB_INTEL_BONUS if job_intel else 0.0, facility_tier, covenant_bonus,
+        (war.JOB_INTEL_BONUS if job_intel else 0.0) - ward, facility_tier, covenant_bonus,
     )
 
     status, remaining = await asyncio.to_thread(
@@ -2673,7 +2712,9 @@ async def _raid_resolve(
         await asyncio.to_thread(db.set_flag, guild_id, member.id, op.immune_flag, now + war.OP_IMMUNITY_SECONDS)
     if not success:
         await asyncio.to_thread(db.set_flag, guild_id, user_id, op.caught_flag, now)
-    extras = [label for label, on in (("intel", job_intel), ("the Society's help", covenant_bonus)) if on]
+    extras = [label for label, on in (
+        ("intel", job_intel), ("the Society's help", covenant_bonus), ("the Front's night watch", ward),
+    ) if on]
     odds = f"(Odds were {chance:.0%}, {' and '.join(extras)} included.)" if extras else f"(Odds were {chance:.0%}.)"
     landed = await _OP_OUTCOMES[op.id](ctx, member, success, odds, operative, rescue_index)
     if not success:
@@ -2929,6 +2970,8 @@ async def _liberate_outcome(ctx, member, success, odds, liberator, horse_index):
         f"eating breakfast like nothing ever happened. {odds}",
         await _curse_line(guild_id, user_id, -covenants.LIBERATE_GRACE),
     ]
+    await asyncio.to_thread(db.add_inventory_item, guild_id, user_id, blessings.SUGAR_ITEM, blessings.SUGAR_PER_LIBERATE)
+    lines.append(f"{_sugar_text(blessings.SUGAR_PER_LIBERATE)} from the Front, for a job well done.")
     if trial:
         lines.append("🫠 Somewhere in a pet store, something pink does a happy little wiggle. The Goo will hear about this.")
     await ctx.send("\n".join(lines))
@@ -3289,6 +3332,127 @@ async def _enlist(ctx):
     await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["covenant_front"])
 
 
+def _sugar_text(qty: int) -> str:
+    item = quests.QUEST_ITEMS[blessings.SUGAR_ITEM]
+    return f"{item['emoji']} +{qty} {item['name']}{'' if qty == 1 else 's'}"
+
+
+@bot.command(name="bless", brief="Spend Sugar Cubes on a Front blessing for your herd.")
+async def bless_cmd(ctx, blessing_id: str = None):
+    """Front members only, at the Goo's store: !bless, or !bless <id>. A war blessing holds for your
+    next war, attacking or defending. A ward protects your stable from raid jobs right away."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if await _reject_unless_front_member(ctx):
+        return
+    if blessing_id is not None:
+        await _bless(ctx, blessing_id.lower())
+        return
+    now = int(time.time())
+    flags = await asyncio.to_thread(
+        db.get_flags, guild_id, user_id,
+        blessings.prepared_keys() + [necromancy.CURSE_FLAG, blessings.WARD_UNTIL_FLAG, blessings.WARD_PCT_FLAG],
+    )
+    curse = flags[necromancy.CURSE_FLAG]
+    sugar = (await asyncio.to_thread(db.get_inventory, guild_id, user_id)).get(blessings.SUGAR_ITEM, 0)
+    item = quests.QUEST_ITEMS[blessings.SUGAR_ITEM]
+    lines = [
+        f"{necromancy.standing_emoji(curse)} You stand at **{necromancy.standing(curse)}**. "
+        f"You have {sugar}× {item['emoji']} {item['name']}."
+    ]
+    ready = blessings.prepared_blessings(flags, now)
+    lines.append("🐴 **Blessed for your next war:**" if ready else "🐴 Nothing prepared for your next war.")
+    for b in ready:
+        lines.append(f"{b['emoji']} **{b['name']}**, fades <t:{flags[blessings.prepared_flag(b['id'])]}:R>")
+    if flags[blessings.WARD_UNTIL_FLAG] > now:
+        lines.append(
+            f"🔦 Your stable is under watch: jobs against you are {flags[blessings.WARD_PCT_FLAG]}% harder "
+            f"until <t:{flags[blessings.WARD_UNTIL_FLAG]}:R>."
+        )
+    options = [
+        (b, blessings.describe(b) if -curse >= (b.get("grace_required") or 0)
+         else f"🔒 Needs Grace {b['grace_required']} ({necromancy.curse_title(-b['grace_required'])})")
+        for b in blessings.BLESSINGS.values()
+    ]
+    if not options:
+        await ctx.send("\n".join(lines))
+        return
+    await ctx.send(
+        "\n".join(lines),
+        view=necro_view.build_spell_picker(user_id, options, _bless, currency=item["name"] + "s", placeholder="Choose a blessing..."),
+    )
+
+
+async def _reject_unless_front_member(ctx) -> bool:
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, covenants.GOO_ROOM_ID):
+        await ctx.send(rooms.locked_message(covenants.GOO_ROOM_ID))
+        return True
+    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.FRONT:
+        await ctx.send("🫠 The Goo points at the blessings, then at a little slime sign: FRONT MEMBERS ONLY. (`!enlist`)")
+        return True
+    return False
+
+
+async def _bless(ctx, blessing_id: str):
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if await _reject_unless_front_member(ctx):
+        return
+    b = blessings.BLESSINGS.get(blessing_id)
+    if b is None:
+        await ctx.send(f"There's no blessing called `{blessing_id}`. Try plain `!bless` for the list.")
+        return
+    now = int(time.time())
+    ward = blessings.is_ward(b)
+    status, extra = await asyncio.to_thread(
+        db.prepare_blessing, guild_id, user_id, item_id=blessings.SUGAR_ITEM, cost=b["cost"], now=now,
+        cooldown_seconds=b["cooldown_hours"] * 3600, last_key=blessings.cast_last_flag(b["id"]),
+        curse_key=necromancy.CURSE_FLAG, grace_required=b.get("grace_required") or 0, grace_gain=b.get("grace") or 0,
+        prepared_key=None if ward else blessings.prepared_flag(b["id"]),
+        expires_at=now + blessings.PREPARED_SECONDS, all_prepared_keys=blessings.prepared_keys(),
+        max_prepared=blessings.MAX_PREPARED,
+        ward_until_key=blessings.WARD_UNTIL_FLAG if ward else None, ward_pct_key=blessings.WARD_PCT_FLAG if ward else None,
+        ward_until=now + (b.get(blessings.WARD_HOURS_FIELD) or 0) * 3600, ward_pct=b.get(blessings.WARD_FIELD) or 0,
+    )
+    item = quests.QUEST_ITEMS[blessings.SUGAR_ITEM]
+    if status == "too_cursed":
+        need = b["grace_required"]
+        await ctx.send(
+            f"{b['emoji']} **{b['name']}** is beyond you for now: it needs Grace {need} "
+            f"({necromancy.curse_title(-need)}), and you're at {necromancy.standing(extra)}."
+        )
+        return
+    if status == "cooldown":
+        await ctx.send(f"{b['emoji']} **{b['name']}** needs a rest. You can call on it again {_in_seconds(extra)}.")
+        return
+    if status == "already":
+        await ctx.send(f"{b['emoji']} **{b['name']}** is already blessing your herd. Go start a war.")
+        return
+    if status == "full":
+        await ctx.send(f"🐴 Your herd can only carry {blessings.MAX_PREPARED} blessings at once. Go start a war.")
+        return
+    if status == "broke":
+        await ctx.send(
+            f"{b['emoji']} **{b['name']}** costs {b['cost']}× {item['emoji']} {item['name']}, and you have {extra}. "
+            f"The Front hands them out for prayers and Liberations."
+        )
+        return
+    if ward:
+        effect = (
+            f"Raid jobs against your stable are {b[blessings.WARD_FIELD]}% harder for the next "
+            f"{b[blessings.WARD_HOURS_FIELD]} hours."
+        )
+    else:
+        effect = (
+            f"It'll hold for your next war, attacking or defending, for up to "
+            f"{blessings.PREPARED_SECONDS // 3600} hours ({blessings.describe(b)})."
+        )
+    grace = f"\n{necromancy.standing_change_line(extra, -b['grace'])}" if b.get("grace") else ""
+    await ctx.send(
+        f"{b['emoji']} {ctx.author.display_name} hands over {b['cost']}× {item['emoji']} {item['name']} for "
+        f"**{b['name']}**. {effect}{grace}"
+    )
+
+
 @bot.command(name="glue", aliases=["laytorest"], brief="Lay one of your horses to rest for Ectoglue. Permanent.")
 async def glue_cmd(ctx, number: int = None):
     """Lay one of your horses to rest at Greener Pastures: !glue <number>, or plain !glue to pick
@@ -3451,6 +3615,9 @@ async def _pray_at(ctx, horse_index: int):
                 lines.append(f"🫠 One more picture off the Goo's counter ({done} of {len(check.own_graves)} graves).")
     if curse_change:
         lines.append(await _curse_line(guild_id, user_id, curse_change))
+    if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) == covenants.FRONT:
+        await asyncio.to_thread(db.add_inventory_item, guild_id, user_id, blessings.SUGAR_ITEM, blessings.SUGAR_PER_PRAYER)
+        lines.append(f"{_sugar_text(blessings.SUGAR_PER_PRAYER)}: the Front leaves one on every candle it finds.")
     else:
         lines.append(
             "🕊️ The candle burns, but your Grace doesn't move. A prayer can only take you so far. "
@@ -4120,6 +4287,7 @@ room_commands.COMMANDS.update({
     "launch": launch_cmd.callback,
     "initiate": initiate_cmd.callback,
     "enlist": enlist_cmd.callback,
+    "bless": bless_cmd.callback,
     "glue": glue_cmd.callback,
     "cast": cast_cmd.callback,
     "graveyard": graveyard_cmd.callback,

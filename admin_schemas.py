@@ -211,6 +211,7 @@ from this editor.
 
 import achievements
 import all_in
+import blessings
 import necromancy
 import dreams
 import duel
@@ -1291,6 +1292,7 @@ CONTENT_TYPES = {
         # or renamed through here.
         "extra_validators": [
             lambda new_registry: necromancy.validate_ectoglue_items(new_registry),
+            lambda new_registry: blessings.validate_sugar_item(new_registry),
             lambda new_registry: quests.validate_monster_drop_quest_items(quest_items=new_registry),
         ],
         "list_columns": ["id", "name", "emoji"],
@@ -1666,6 +1668,73 @@ CONTENT_TYPES = {
             {
                 "name": "burn_own_luck", "type": "int", "required": False, "min": 0, "group": "Luck",
                 "hint": "optional -- Luck the caster loses when the war starts: a price, so it doesn't scale",
+            },
+        ],
+    },
+    "front_blessings": {
+        "label": "Front Blessings",
+        "category": RANCH_CONTENT,
+        "icon": "🐴",
+        "json_path": "front_blessings.json",
+        "module": blessings,
+        "registry_attr": "BLESSINGS",
+        "loader": blessings._load,
+        "list_columns": ["id", "name", "cost", "grace", "grace_required"],
+        "fields": [
+            {"name": "id", "type": "str", "required": True, "group": "Identity"},
+            {"name": "name", "type": "str", "required": True, "group": "Identity"},
+            {"name": "emoji", "type": "str", "required": True, "group": "Identity"},
+            {"name": "description", "type": "text", "required": True, "group": "Identity"},
+            {
+                "name": "cost", "type": "int", "required": True, "min": 1, "group": "Casting",
+                "hint": "Sugar Cubes spent per blessing (Front members get them from prayers and Liberations)",
+            },
+            {
+                "name": "cooldown_hours", "type": "int", "required": True, "min": 0, "group": "Casting",
+                "hint": "hours before this blessing can be used again",
+            },
+            {
+                "name": "grace", "type": "int", "required": False, "min": 0, "group": "Grace",
+                "hint": "Grace the caster gains every time (blank = 0). A deed, so prayer's Grace cap doesn't stop it",
+            },
+            {
+                "name": "grace_required", "type": "int", "required": False, "min": 0, "group": "Grace",
+                "hint": "the caster's Grace must be at least this (blank = any Front member). Titles: "
+                        + ", ".join(f"{minimum} {title}" for minimum, title in necromancy.GRACE_TITLES),
+            },
+            {
+                "name": "hp_pct", "type": "int", "required": False, "group": "Effects (next war)",
+                "hint": "optional -- % added to your army's max HP. Stacks with spells, capped at "
+                        f"{war.SPELL_EFFECT_CAPS['hp_pct']}% total",
+            },
+            {
+                "name": "spirit", "type": "int", "required": False, "group": "Effects (next war)",
+                "hint": f"optional -- flat Spirit added to your units (cap {war.SPELL_EFFECT_CAPS['spirit']})",
+            },
+            {
+                "name": "charge_pct", "type": "int", "required": False, "group": "Effects (next war)",
+                "hint": f"optional -- % added to your army's charge (cap {war.SPELL_EFFECT_CAPS['charge_pct']}%)",
+            },
+            {
+                "name": "enemy_charge_pct", "type": "int", "required": False, "group": "Effects (next war)",
+                "hint": f"optional -- % knocked off the enemy's charge (cap {war.SPELL_EFFECT_CAPS['enemy_charge_pct']}%)",
+            },
+            {
+                "name": "enemy_spirit", "type": "int", "required": False, "group": "Effects (next war)",
+                "hint": f"optional -- Spirit knocked off the enemy's units (cap {war.SPELL_EFFECT_CAPS['enemy_spirit']})",
+            },
+            {
+                "name": "spare_injuries", "type": "int", "required": False, "min": 0, "group": "Effects (next war)",
+                "hint": "optional -- 1: your horses knocked out in that war aren't injured",
+            },
+            {
+                "name": "raid_ward_pct", "type": "int", "required": False, "min": 0, "group": "Raid Ward (instead of a war blessing)",
+                "hint": f"optional -- makes this a ward: takes effect right away, and every !raid job against the caster "
+                        f"(except Rescue/Liberate) loses this many % (max {blessings.RAID_WARD_CAP}). No war effects allowed.",
+            },
+            {
+                "name": "ward_hours", "type": "int", "required": False, "min": 0, "group": "Raid Ward (instead of a war blessing)",
+                "hint": "how long the ward lasts (required with raid_ward_pct). A new ward replaces the old one.",
             },
         ],
     },
