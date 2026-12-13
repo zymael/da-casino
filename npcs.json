@@ -324,7 +324,7 @@
     "id": "delivery_kid",
     "name": "The Delivery Kid",
     "room": "pizza_palace",
-    "greet_message": "*A kid in a faded Big Cheeze cap leans against the marquee pole with a pizza box in both hands. The box is breathing. The kid looks at the sauce ring on your forehead and nods, like you're late.*\n\nYou've got the mark. Good. Most people who pat it just get marinara on their hands.\n\nNo tip. I never take a tip. I'm saving up.\n\n*The box shifts. Something inside hums a few bars of Happy Birthday, slightly wrong.*\n\nNot yet. Come back when the oven is hungry.",
+    "greet_message": "*The kid's holding a pizza box. The box is breathing.* Nice mark. Most people who pat that thing just get sauce on their hands. *Something inside the box hums a few bars of Happy Birthday, slightly wrong.* Come back when the oven's hungry.",
     "visible_trigger": {
       "type": "flag_at_least",
       "key": "mark:tomathulu",
