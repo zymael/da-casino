@@ -402,6 +402,11 @@
         "key": "horseequip",
         "kind": "none",
         "label": "\ud83d\udc52 Dress Up"
+      },
+      {
+        "key": "enlist",
+        "kind": "none",
+        "label": "\ud83d\udc34 Join the Front"
       }
     ]
   },

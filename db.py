@@ -1968,6 +1968,66 @@ def get_stolen_horses(guild_id: int, user_id: int, since: int) -> list[dict]:
         conn.close()
 
 
+def get_guild_stolen_horses(guild_id: int, since: int) -> list[dict]:
+    """Every horse in the guild stolen at or after `since` that someone other than its victim
+    still owns -- Liberate's candidates. get_stolen_horses' dicts plus "victim_id", newest first."""
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT f.user_id, f.key, f.value, h.owner_id, h.name, h.speed, h.endurance, h.spirit, h.injured_until "
+            "FROM flags f JOIN horses h ON h.guild_id = f.guild_id "
+            "AND h.horse_index = CAST(substr(f.key, length('raid:stolen:') + 1) AS INTEGER) "
+            "WHERE f.guild_id = ? AND f.key LIKE 'raid:stolen:%' AND f.value >= ? "
+            "AND h.owner_id IS NOT NULL AND h.owner_id != f.user_id",
+            (guild_id, since),
+        ).fetchall()
+        return sorted((
+            {
+                "horse_index": int(key.rsplit(":", 1)[1]), "victim_id": victim_id, "owner_id": owner_id,
+                "name": name, "speed": speed, "endurance": endurance, "spirit": spirit,
+                "injured_until": injured_until, "stolen_at": stolen_at,
+            }
+            for victim_id, key, stolen_at, owner_id, name, speed, endurance, spirit, injured_until in rows
+        ), key=lambda h: -h["stolen_at"])
+    finally:
+        conn.close()
+
+
+def liberate_horse(
+    guild_id: int, horse_index: int, holder_id: int, victim_id: int, liberator_id: int, since: int,
+    max_owned: int, curse_key: str, grace: int, deed_key: str | None,
+) -> str:
+    """A successful Liberate, in one transaction: horse_index goes from holder_id back to
+    victim_id (only if it's still on victim_id's stolen list since `since`), the theft comes off
+    that list, the liberator gains `grace` (Curse goes down by it, no floor: this is a deed, not a
+    prayer), and deed_key (the redemption trial) is marked done if given. Returns "ok",
+    "not_stolen" (rescued, glued or moved since), or "cap" (the victim's stable is full)."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if _flag_value(conn, guild_id, victim_id, stolen_flag(horse_index)) < since:
+            conn.rollback()
+            return "not_stolen"
+        if _owned_horse_count(conn, guild_id, victim_id) >= max_owned:
+            conn.rollback()
+            return "cap"
+        cursor = conn.execute(
+            "UPDATE horses SET owner_id = ? WHERE guild_id = ? AND horse_index = ? AND owner_id = ? AND glued_at IS NULL",
+            (victim_id, guild_id, horse_index, holder_id),
+        )
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return "not_stolen"
+        _write_flag(conn, guild_id, victim_id, stolen_flag(horse_index), 0)
+        _write_flag(conn, guild_id, liberator_id, curse_key, _flag_value(conn, guild_id, liberator_id, curse_key) - grace)
+        if deed_key:
+            _write_flag(conn, guild_id, liberator_id, deed_key, 1)
+        conn.commit()
+        return "ok"
+    finally:
+        conn.close()
+
+
 def smuggle_flakes(guild_id: int, from_user_id: int, to_user_id: int, fraction: float, cap: int) -> int:
     """A successful !raid smuggler: moves `fraction` of from_user_id's current balance (at most
     `cap`, never below 0) to to_user_id in one transaction. Returns the amount actually moved."""

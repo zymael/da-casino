@@ -153,6 +153,7 @@ HELP_CATEGORIES = [
     ("🐎 Horse Racing", ["horserace", "horses", "stable", "buyhorse", "buyfoal", "renamehorse", "train", "trainall", "facility", "boost", "horseequip", "givehorse"]),
     ("⚔️ War", ["war", "raid", "sentry", "pvp"]),
     ("🪦 Greener Pastures", ["graveyard", "pray", "initiate", "glue", "cast"]),
+    ("🐴 The Front", ["enlist"]),
     ("🗡️ Dungeon", ["class", "skills", "combathelp", "delve", "inn", "inventory", "equipment", "craft", "smash", "journal"]),
     ("☢️ Mane-hay-tan Project", ["manhattan", "donate", "launch"]),
     ("🏆 Achievements", ["achievements"]),
@@ -2385,11 +2386,14 @@ async def _raid_choose_op(ctx, member: discord.Member | None):
     lockout_until = flags[db.RAID_LOCKOUT_FLAG]
     lying_low = lockout_until > now
     stolen = await asyncio.to_thread(db.get_stolen_horses, guild_id, user_id, now - war.RESCUE_WINDOW_SECONDS)
+    may_liberate = await _may_liberate(guild_id, user_id)
     ready, waiting = [], []
     for op in war.OPERATIONS.values():
         if op.id == "rescue":
             if any(member is None or h["owner_id"] == member.id for h in stolen):
                 ready.append(op)
+            continue
+        if op.id == "liberate" and not (may_liberate and await _liberatable(ctx.guild, user_id, member)):
             continue
         if lying_low:
             continue
@@ -2420,6 +2424,9 @@ async def _raid_choose_op(ctx, member: discord.Member | None):
 async def _raid_choose_target(ctx, op: war.Operation, member: discord.Member | None):
     if op.id == "rescue":
         await _rescue_choose_horse(ctx, member)
+        return
+    if op.id == "liberate":
+        await _liberate_choose_horse(ctx, member)
         return
     if member is not None:
         await _raid_check_target(ctx, op, member)
@@ -2462,6 +2469,56 @@ async def _rescue_choose_horse(ctx, member: discord.Member | None):
     await ctx.send("🛟 Which horse are we bringing home?", view=view)
 
 
+async def _may_liberate(guild_id: int, user_id: int) -> bool:
+    """A Front member, or someone mid-redemption who still owes the Goo their one trial Liberate."""
+    flags = await asyncio.to_thread(
+        db.get_flags, guild_id, user_id, [covenants.COVENANT_FLAG, covenants.REDEMPTION_FLAG, covenants.DEED_FLAG],
+    )
+    return covenants.can_liberate(
+        flags[covenants.COVENANT_FLAG], flags[covenants.REDEMPTION_FLAG], flags[covenants.DEED_FLAG],
+    )
+
+
+async def _liberatable(guild: discord.Guild, user_id: int, member: discord.Member | None = None) -> list[dict]:
+    """Horses stolen this week that user_id could Liberate (held by `member`, if given): not
+    stolen from them (that's Rescue) and not held by them. Each gets "holder" and "victim" Members;
+    anyone who's left the server is skipped."""
+    stolen = await asyncio.to_thread(
+        db.get_guild_stolen_horses, guild.id, int(time.time()) - war.RESCUE_WINDOW_SECONDS,
+    )
+    out = []
+    for h in stolen:
+        if user_id in (h["victim_id"], h["owner_id"]) or (member is not None and h["owner_id"] != member.id):
+            continue
+        holder, victim = await _fetch_member(guild, h["owner_id"]), await _fetch_member(guild, h["victim_id"])
+        if holder is not None and victim is not None:
+            out.append({**h, "holder": holder, "victim": victim})
+    return out
+
+
+async def _liberate_choose_horse(ctx, member: discord.Member | None):
+    candidates = await _liberatable(ctx.guild, ctx.author.id, member)
+    if not candidates:
+        await ctx.send("Nobody around here is holding a stolen horse this week. Nothing to free. For now.")
+        return
+    by_index = {h["horse_index"]: h for h in candidates}
+
+    async def on_pick(pick_ctx, horse_index):
+        horse = by_index.get(horse_index)
+        if horse is None:
+            await pick_ctx.send("That horse isn't on anyone's stolen list. Try `!raid` again.")
+            return
+        await _raid_check_target(pick_ctx, war.OPERATIONS["liberate"], horse["holder"], horse_index)
+
+    if len(candidates) == 1:
+        await on_pick(ctx, candidates[0]["horse_index"])
+        return
+    for h in candidates:
+        h["pick_note"] = f"Stolen from {h['victim'].display_name}, held by {h['holder'].display_name}"[:100]
+    view = war_view.build_raider_picker(ctx.author.id, candidates, on_pick, "Choose who to send home...")
+    await ctx.send("🐴 Which horse is going home?", view=view)
+
+
 async def _op_blocker(
     guild_id: int, user_id: int, op: war.Operation, member: discord.Member, rescue_index: int | None,
 ) -> str | None:
@@ -2486,6 +2543,20 @@ async def _op_blocker(
             return f"{name} doesn't have a fortress to burn. Nothing but an open field."
         if await asyncio.to_thread(db.get_flag, guild_id, member.id, db.WAR_FORTRESS_OFF_FLAG) > int(time.time()):
             return f"{name}'s fortress is still smoldering from the last fire."
+    if op.id == "liberate":
+        if not await _may_liberate(guild_id, user_id):
+            return "Only the Mare Independence Liberation Front frees other people's horses. The Goo's store is that way."
+        entry = next((
+            h for h in await asyncio.to_thread(
+                db.get_guild_stolen_horses, guild_id, int(time.time()) - war.RESCUE_WINDOW_SECONDS,
+            ) if h["horse_index"] == rescue_index
+        ), None)
+        if entry is None or entry["owner_id"] != member.id:
+            return f"{name} doesn't have that horse anymore."
+        if entry["victim_id"] == user_id:
+            return "That one was stolen from you. That's a Rescue, not a Liberate."
+        if await asyncio.to_thread(db.count_owned_horses, guild_id, entry["victim_id"]) >= horserace.MAX_HORSES_PER_PLAYER:
+            return "Its owner's stable is full right now. There'd be nowhere to send it home to."
     if op.id == "rescue":
         stolen_at = await asyncio.to_thread(db.get_flag, guild_id, user_id, db.stolen_flag(rescue_index))
         if stolen_at < int(time.time()) - war.RESCUE_WINDOW_SECONDS:
@@ -2651,7 +2722,7 @@ async def _spy_outcome(ctx, member, success, odds, spy, _rescue_index):
     lockout = flags[db.RAID_LOCKOUT_FLAG]
     job_ready = [
         (op, max(flags[op.last_flag] + op.cooldown_seconds if flags[op.last_flag] else 0, lockout))
-        for op in ops if op.id != "rescue"
+        for op in ops if op.id not in ("rescue", "liberate")
     ]
     pile_on_until = flags[db.PILE_ON_PREV_FLAG] + war.PILE_ON_WINDOW_SECONDS
     alert_ops = [
@@ -2822,6 +2893,48 @@ async def _rescue_outcome(ctx, member, success, odds, rescuer, rescue_index):
     return True
 
 
+async def _liberate_outcome(ctx, member, success, odds, liberator, horse_index):
+    guild_id, user_id, name = ctx.guild.id, ctx.author.id, ctx.author.display_name
+    since = int(time.time()) - war.RESCUE_WINDOW_SECONDS
+    entry = next((h for h in await asyncio.to_thread(db.get_guild_stolen_horses, guild_id, since)
+                  if h["horse_index"] == horse_index), None)
+    target_name = entry["name"] if entry else "the horse"
+    if not success:
+        await asyncio.to_thread(db.injure_horse, guild_id, liberator["horse_index"], war.injured_until(war.RAID_INJURY_HOURS))
+        await ctx.send(
+            f"{member.mention}\n🚨 {member.display_name}'s guards catch {name}'s **{liberator['name']}** halfway over "
+            f"the fence. It limps home injured for {war.RAID_INJURY_HOURS // 24} days. **{target_name}** stays put. {odds}"
+        )
+        return
+    victim = await _fetch_member(ctx.guild, entry["victim_id"]) if entry else None
+    if entry is None or victim is None:
+        await ctx.send(f"🐴 {liberator['name']} got in, but **{target_name}** wasn't there anymore.")
+        return
+    trial = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG) != covenants.FRONT
+    status = await asyncio.to_thread(
+        db.liberate_horse, guild_id, horse_index, member.id, victim.id, user_id, since,
+        horserace.MAX_HORSES_PER_PLAYER, necromancy.CURSE_FLAG, covenants.LIBERATE_GRACE,
+        covenants.DEED_FLAG if trial else None,
+    )
+    if status == "cap":
+        await ctx.send(f"🐴 {liberator['name']} got **{target_name}** out, but {victim.display_name}'s stable was full. It wandered back.")
+        return
+    if status != "ok":
+        await ctx.send(f"🐴 {liberator['name']} got in, but **{target_name}** wasn't there anymore.")
+        return
+    lines = [
+        f"{victim.mention} {member.mention}",
+        f"🐴 In the middle of the night, {name}'s **{liberator['name']}** slips into {member.display_name}'s stable "
+        f"and leads **{target_name}** out by the halter. By morning it's back home with {victim.display_name}, "
+        f"eating breakfast like nothing ever happened. {odds}",
+        await _curse_line(guild_id, user_id, -covenants.LIBERATE_GRACE),
+    ]
+    if trial:
+        lines.append("🫠 Somewhere in a pet store, something pink does a happy little wiggle. The Goo will hear about this.")
+    await ctx.send("\n".join(lines))
+    return True
+
+
 # Each outcome returns True only when the job actually landed (a success that still found an empty
 # stall doesn't count) -- that's what earns _OP_ACHIEVEMENTS.
 _OP_ACHIEVEMENTS = {
@@ -2832,6 +2945,7 @@ _OP_ACHIEVEMENTS = {
     "arsonist": "raid_arsonist_success",
     "propaganda": "raid_propaganda_success",
     "rescue": "raid_rescue_success",
+    "liberate": "front_liberate",
 }
 
 _OP_OUTCOMES = {
@@ -2842,6 +2956,7 @@ _OP_OUTCOMES = {
     "arsonist": _arsonist_outcome,
     "propaganda": _propaganda_outcome,
     "rescue": _rescue_outcome,
+    "liberate": _liberate_outcome,
 }
 
 
@@ -2999,13 +3114,19 @@ async def initiate_cmd(ctx):
         await ctx.send("📜 You've already signed. Your name is still a little wet on the page.")
         return
     society = covenants.NAMES[covenants.GLUE]
+    warning = ""
+    if current == covenants.FRONT:
+        warning = (
+            f"\n⚠️ You're in the **{covenants.NAMES[covenants.FRONT]}**. Signing this means walking out on "
+            f"the Goo, and everyone will know. Coming back later will be harder."
+        )
     await ctx.send(
         f"📜 The caretaker slides a ledger across the desk. Every line is a name, and next to every name, "
         f"a list of horses. \"Members of the {society} only, past this point. Sign, and the vats are yours. "
-        f"So are the stolen ones.\" He taps the pen. It isn't ink.",
+        f"So are the stolen ones.\" A tap on the pen. It isn't ink.{warning}",
         view=necro_view.build_confirm(
             user_id, _initiate, "Sign the ledger", "📜", "Not yet",
-            "You put the pen down. The caretaker doesn't look surprised. He looks patient.",
+            "You put the pen down. The caretaker doesn't look surprised. Just patient.",
             "That isn't your name to sign.",
         ),
     )
@@ -3023,6 +3144,16 @@ async def _initiate(ctx):
     if before == covenants.GLUE:
         await ctx.send("📜 You've already signed. Your name is still a little wet on the page.")
         return
+    if before == covenants.FRONT:
+        await asyncio.to_thread(db.increment_flag, guild_id, user_id, covenants.BETRAYALS_FLAG)
+        own = [h["horse_index"] for h in await asyncio.to_thread(db.get_glued_horses, guild_id) if h["glued_by"] == user_id]
+        for key in [covenants.REDEMPTION_FLAG, covenants.DEED_FLAG] + [covenants.atoned_flag(i) for i in own]:
+            await asyncio.to_thread(db.set_flag, guild_id, user_id, key, 0)
+        await ctx.send(
+            f"📢 **{ctx.author.display_name} has betrayed the Mare Independence Liberation Front.** Across town, "
+            f"in a second-hand pet store, every animal goes quiet at once. The Goo takes a little slime "
+            f"picture of a hoofprint down off the wall and doesn't say anything. The Goo never says anything."
+        )
     await ctx.send(
         f"📜 {ctx.author.display_name} signs the ledger. The pen is warm. Somewhere down in the vats, "
         f"something whinnies once and goes quiet. Welcome to the **{covenants.name(covenants.GLUE)}**.\n"
@@ -3031,6 +3162,131 @@ async def _initiate(ctx):
         f"{covenants.GLUE_LEDGER_SECONDS // 86400} days."
     )
     await achievements.try_award_many(ctx.send, guild_id, user_id, ctx.author.display_name, ["covenant_glue"])
+
+
+async def _front_checklist(guild: discord.Guild, user_id: int) -> covenants.Checklist:
+    guild_id = guild.id
+    flags = await asyncio.to_thread(
+        db.get_flags, guild_id, user_id,
+        [necromancy.CURSE_FLAG, covenants.BETRAYALS_FLAG, covenants.REDEMPTION_FLAG, covenants.DEED_FLAG],
+    )
+    graveyard = await asyncio.to_thread(db.get_glued_horses, guild_id)
+    own = [h["horse_index"] for h in graveyard if h["glued_by"] == user_id]
+    atoned_flags = await asyncio.to_thread(db.get_flags, guild_id, user_id, [covenants.atoned_flag(i) for i in own])
+    return covenants.Checklist(
+        flags[necromancy.CURSE_FLAG], flags[covenants.BETRAYALS_FLAG], own,
+        {i for i in own if atoned_flags[covenants.atoned_flag(i)]},
+        flags[covenants.REDEMPTION_FLAG], bool(flags[covenants.DEED_FLAG]),
+        bool(await _liberatable(guild, user_id)),
+    )
+
+
+@bot.command(name="enlist", brief="Join the Goo's Mare Independence Liberation Front.")
+async def enlist_cmd(ctx):
+    """Join the Mare Independence Liberation Front at the Goo's store. Needs a little Grace, and if
+    you've ever glued a horse, a redemption first. Members free stolen horses with !raid's Liberate."""
+    guild_id, user_id = ctx.guild.id, ctx.author.id
+    if not await quests.room_unlocked(guild_id, user_id, covenants.GOO_ROOM_ID):
+        await ctx.send(rooms.locked_message(covenants.GOO_ROOM_ID))
+        return
+    current = await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.COVENANT_FLAG)
+    if current == covenants.FRONT:
+        await ctx.send("🐴 You're already in the Front. The Goo gives you a tiny salute with a pseudopod.")
+        return
+    check = await _front_checklist(ctx.guild, user_id)
+    lines = []
+    if check.needs_redemption and not check.redemption_started:
+        await asyncio.to_thread(db.set_flag, guild_id, user_id, covenants.REDEMPTION_FLAG, int(time.time()))
+        check.redemption_started = True
+        if check.own_graves:
+            lines.append(
+                "🫠 The Goo looks at you for a long, wobbling moment. Then they reach under the counter and pull "
+                "out a stack of little pictures drawn in pink slime: one horse for every horse you brought to "
+                "Greener Pastures. They lay them out on the counter, one by one, and wait. You get the message. "
+                "Go see them. Every one."
+            )
+        else:
+            lines.append(
+                "🫠 The Goo looks at you for a long, wobbling moment. Then they pull out the old hoofprint picture, "
+                "the one with your name scratched out next to it, and set it on the counter. They don't hand "
+                "you a new one yet. You'll have to earn it back."
+            )
+    if not check.ready:
+        await ctx.send("\n".join(lines + await _front_checklist_lines(ctx.guild, check)))
+        return
+    was_glue = current == covenants.GLUE
+    pledge = (
+        "🐴 The Goo slides a pledge across the counter: a hoofprint drawn in pink slime, with a blank space "
+        "next to it for yours."
+    )
+    if was_glue:
+        pledge += " They also hold out a pseudopod and look very pointedly at your bathrobe."
+    await ctx.send(
+        "\n".join(lines + [pledge]),
+        view=necro_view.build_confirm(
+            user_id, _enlist, "Take the pledge", "🐴", "Not yet",
+            "The Goo nods, slowly, and tucks the pledge back under the counter. It'll keep.",
+            "That pledge isn't yours to take.",
+        ),
+    )
+
+
+async def _front_checklist_lines(guild: discord.Guild, check: covenants.Checklist) -> list[str]:
+    def box(done: bool) -> str:
+        return "✅" if done else "⬜"
+    lines = ["🫠 The Goo holds up a little sign made of slime. It's a checklist:"]
+    lines.append(
+        f"{box(check.grace_ok)} Grace {max(0, check.grace)} of {check.grace_needed} "
+        f"(pray at the Graveyard, `!pray`)"
+    )
+    if check.own_graves:
+        done = len(check.own_graves) - len(check.unatoned)
+        line = f"{box(not check.unatoned)} Visit every grave you dug and pray there: {done} of {len(check.own_graves)}"
+        if check.unatoned:
+            graveyard = {h["horse_index"]: h["name"] for h in await asyncio.to_thread(db.get_glued_horses, guild.id)}
+            names = [graveyard.get(i, "?") for i in check.unatoned]
+            line += f" (still waiting: {', '.join(names[:8])}{'...' if len(names) > 8 else ''})"
+        lines.append(line)
+    if check.needs_redemption:
+        lines.append(f"{box(check.deed_done)} Free one stolen horse and send it home (`!raid`, then 🐴 Liberate)")
+    return lines
+
+
+async def _enlist(ctx):
+    guild_id, user_id, name = ctx.guild.id, ctx.author.id, ctx.author.display_name
+    if not await quests.room_unlocked(guild_id, user_id, covenants.GOO_ROOM_ID):
+        await ctx.send(rooms.locked_message(covenants.GOO_ROOM_ID))
+        return
+    check = await _front_checklist(ctx.guild, user_id)
+    if not check.ready:
+        await ctx.send("\n".join(await _front_checklist_lines(ctx.guild, check)))
+        return
+    before = await asyncio.to_thread(
+        db.join_covenant, guild_id, user_id, covenants.COVENANT_FLAG, covenants.JOINED_FLAG,
+        covenants.FRONT, int(time.time()),
+    )
+    if before == covenants.FRONT:
+        await ctx.send("🐴 You're already in the Front. The Goo gives you a tiny salute with a pseudopod.")
+        return
+    for key in (covenants.REDEMPTION_FLAG, covenants.DEED_FLAG):
+        await asyncio.to_thread(db.set_flag, guild_id, user_id, key, 0)
+    lines = [
+        f"🐴 {name} presses a thumb into the slime next to the hoofprint. Every pet in the store cheers at once, "
+        f"in about nine different noises. Welcome to the **{covenants.name(covenants.FRONT)}**.",
+        f"You can now free stolen horses from anyone's stable and send them home (`!raid`, then 🐴 Liberate). "
+        f"Each one you free is worth {covenants.LIBERATE_GRACE} Grace.",
+    ]
+    if before == covenants.GLUE:
+        robes = (await asyncio.to_thread(db.get_inventory, guild_id, user_id)).get(covenants.BATHROBE_ITEM, 0)
+        if robes:
+            await asyncio.to_thread(db.consume_inventory_item, guild_id, user_id, covenants.BATHROBE_ITEM, robes)
+        lines.append(
+            f"📢 **{name} has walked out of the Back Rooms for good.** The Goo takes the slimy bathrobe on the very "
+            f"tip of one pseudopod and drops it in the trash. Somewhere at Greener Pastures, the caretaker crosses "
+            f"a name out of the ledger."
+        )
+    await ctx.send("\n".join(lines))
+    await achievements.try_award_many(ctx.send, guild_id, user_id, name, ["covenant_front"])
 
 
 @bot.command(name="glue", aliases=["laytorest"], brief="Lay one of your horses to rest for Ectoglue. Permanent.")
@@ -3186,6 +3442,13 @@ async def _pray_at(ctx, horse_index: int):
     lines = [f"🕯️ {ctx.author.display_name} lights a candle at **{name}**'s grave ({extra} {plural} so far). {rest}"]
     if horse and horse["glued_by"] == user_id:
         lines.append(f"You brought **{name}** here yourself. This one takes longer to say, and it counts for more.")
+        if await asyncio.to_thread(db.get_flag, guild_id, user_id, covenants.REDEMPTION_FLAG):
+            atoned_key = covenants.atoned_flag(horse_index)
+            if not await asyncio.to_thread(db.get_flag, guild_id, user_id, atoned_key):
+                await asyncio.to_thread(db.set_flag, guild_id, user_id, atoned_key, 1)
+                check = await _front_checklist(ctx.guild, user_id)
+                done = len(check.own_graves) - len(check.unatoned)
+                lines.append(f"🫠 One more picture off the Goo's counter ({done} of {len(check.own_graves)} graves).")
     if curse_change:
         lines.append(await _curse_line(guild_id, user_id, curse_change))
     else:
@@ -3856,6 +4119,7 @@ room_commands.COMMANDS.update({
     "manhattan": manhattan_cmd.callback,
     "launch": launch_cmd.callback,
     "initiate": initiate_cmd.callback,
+    "enlist": enlist_cmd.callback,
     "glue": glue_cmd.callback,
     "cast": cast_cmd.callback,
     "graveyard": graveyard_cmd.callback,

@@ -131,6 +131,17 @@ argument-collection UI; `GameSelect` still only ever invokes an existing command
 as every plain room button. Don't add a third use of this hook without a similarly hard reason —
 it's meant to stay rare.
 
+## Covenants (`covenants.py`)
+
+Two mutually exclusive horse-war sides, one flag (`covenant`: 0 none, 1 Glue, 2 Front). Glue (the
+caretaker's Greener Pastures Memorial Society, `!initiate` in the Back Rooms) is required to
+`!glue`/`!cast`. The Front (the Goo's Mare Independence Liberation Front, `!enlist` in the Goo's
+store) frees stolen horses with `!raid`'s Liberate, which always sends the horse back to its
+*original owner*, never to the liberator. Joining the Front needs Grace (see Curse above), plus a
+redemption for anyone who ever glued or betrayed: pray at each grave you dug, then one trial
+Liberate. Signing the Glue ledger as a Front member is the betrayal; there's no hard lock. Grace from
+deeds (Liberate) ignores prayer's Grace cap (`necromancy.PRAY_GRACE_FLOOR`).
+
 ## All In mode (`all_in.py`/`dungeon_all_in.json`)
 
 Any delve can be replayed at an "All In" tier: monsters scaled to the level cap and harder per

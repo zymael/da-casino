@@ -517,6 +517,22 @@ ACHIEVEMENTS = [
         "reward": 25,
     },
     {
+        "kind": "covenant_front",
+        "scope": "personal",
+        "emoji": "🐴",
+        "name": "Hooves Up",
+        "description": "Take the Goo's pledge and join the Mare Independence Liberation Front. Every pet in the store cheered.",
+        "reward": 25,
+    },
+    {
+        "kind": "front_liberate",
+        "scope": "personal",
+        "emoji": "🗝️",
+        "name": "Home by Breakfast",
+        "description": "Liberate a stolen horse from someone else's stable and send it home to its owner.",
+        "reward": 50,
+    },
+    {
         "kind": "necro_raise",
         "scope": "personal",
         "emoji": "👻",
