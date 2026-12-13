@@ -145,14 +145,29 @@ GLUE_NOTHING_CURSE = 10
 PRAY_CURSE_RELIEF = 1
 CURSE_TITLES = ((0, "Untouched"), (10, "Tainted"), (20, "Cursed"), (35, "Damned"), (50, "Abomination"))
 
-# Da Alpha: on a full moon, a delve started by an Abomination (the top CURSE_TITLES rung) has
-# ALPHA_CHANCE of being replaced by ALPHA_DELVE_ID, one fight against Werewolf Kel (dungeon_view.
-# _full_moon_ambush). For a party it's the leader's Curse; raids are never swapped. The delve and
+# Da Alpha: on a full moon, a delve started by anyone Tainted or worse has alpha_chance(curse) of
+# being replaced by ALPHA_DELVE_ID: a sliver at ALPHA_MIN_CURSE (Tainted), ramping linearly up to
+# ALPHA_CHANCE at ALPHA_CURSE (Abomination, the top CURSE_TITLES rung) and flat above it. That's
+# one fight against Werewolf Kel (dungeon_view._full_moon_ambush). For a party it's the leader's
+# Curse; raids are never swapped. The delve and
 # monster are ordinary content (dungeon_delves.json / dungeon_monsters.json); the delve is inactive
 # so nobody picks it on purpose.
 ALPHA_DELVE_ID = "da_alpha"
+# Wearing ALPHA_COLLAR_ITEM (his once-only drop) when the ambush fires gets ALPHA_TAMED_DELVE_ID
+# instead: a scene, no fight. A party checks the leader, whose Curse summoned him.
+ALPHA_COLLAR_ITEM = "alphas_collar"
+ALPHA_TAMED_DELVE_ID = "da_alpha_tamed"
+ALPHA_MIN_CURSE = CURSE_TITLES[1][0]
 ALPHA_CURSE = CURSE_TITLES[-1][0]
 ALPHA_CHANCE = 0.25
+
+
+def alpha_chance(curse: int) -> float:
+    """The full-moon ambush chance at this Curse: 0 below Tainted, ALPHA_CHANCE from Abomination."""
+    if curse < ALPHA_MIN_CURSE:
+        return 0.0
+    steps = ALPHA_CURSE - ALPHA_MIN_CURSE + 1
+    return ALPHA_CHANCE * min(1.0, (curse - ALPHA_MIN_CURSE + 1) / steps)
 
 
 def curse_title(curse: int) -> str:

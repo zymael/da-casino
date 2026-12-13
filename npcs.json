@@ -83,7 +83,28 @@
     "poker_trigger": {
       "type": "moon_phase",
       "phase": "full_moon"
+    },
+    "hidden_trigger": {
+      "type": "achievement",
+      "kind": "bad_kitten"
     }
+  },
+  {
+    "id": "kel_werewolf_tamed",
+    "name": "Da Alpha",
+    "room": "ranch",
+    "greet_message": "*He's there where Kel should be. Huge, hat on, moon behind him. He starts toward you and stops dead. Sniffs. A low noise that isn't quite a growl.*\n\nKit...ten... *He shakes his big shaggy head.* ...No. Not kitten anymore.\n\n*He tips his hat, very slowly, and steps aside.*",
+    "talk_label": "\ud83d\udc3a Approach",
+    "visible_trigger": {
+      "type": "achievement",
+      "kind": "bad_kitten"
+    },
+    "hidden_trigger": {
+      "type": "not_moon_phase",
+      "phase": "full_moon"
+    },
+    "sprite_path": "assets/npcs/kel_werewolf.png",
+    "buys_items": false
   },
   {
     "id": "roy",

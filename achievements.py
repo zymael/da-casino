@@ -198,6 +198,14 @@ ACHIEVEMENTS = [
         "reward": 25,
     },
     {
+        "kind": "bad_kitten",
+        "scope": "personal",
+        "emoji": "🐺",
+        "name": "Bad Kitten",
+        "description": "Your Alpha called you \"kitten,\" then you beat the ever loving shit out of him.",
+        "reward": 5000,
+    },
+    {
         "kind": "dared_by_mondor",
         "scope": "personal",
         "emoji": "🧙",

@@ -1091,6 +1091,17 @@ async def _award_choice_achievement(
         await achievements.try_award_many(interaction.followup.send, guild_id, user_id, display_name, [kind])
 
 
+async def _award_room_achievement(send, guild_id: int, room: dict, winners: list[tuple[int, str]]) -> None:
+    """A combat room's optional achievement_kind, for every (user_id, display name) who won its
+    fight -- a whole party, knocked-out members included, same as a party clear's payout. Call it
+    after the room-cleared screen is sent: the award embed is a followup to it."""
+    kind = room.get("achievement_kind")
+    if not kind:
+        return
+    for user_id, name in winners:
+        await achievements.try_award_many(send, guild_id, user_id, name, [kind])
+
+
 async def _award_party_choice_achievement(interaction: discord.Interaction, session: PartyDelveSession, outcome: dict) -> None:
     """Party sibling of _award_choice_achievement -- an outcome's achievement_kind (once earned) is
     shared with every party member, not just whoever attempted the check, since the party succeeded
@@ -2365,7 +2376,8 @@ async def _award_kill(
     loot = dungeon.roll_loot(monster, loot_mult)
     loot = round(loot * (1 + housing_bonuses.get("dungeon_loot_bonus", 0) / 100))
     actor.loot_total += loot
-    log_lines.append(f"You find **{loot}** {currency}.")
+    loot_message = monster.get("loot_message") or "You find **{loot}** {currency}."
+    log_lines.append(loot_message.format(loot=loot, currency=currency))
 
     xp_gain = dungeon.xp_for_monster(monster)
     xp_gain = round(xp_gain * (1 + housing_bonuses.get("dungeon_xp_bonus", 0) / 100))
@@ -4251,11 +4263,13 @@ async def _present_room_result(interaction: discord.Interaction, session: DelveS
         _cleanup(session)
         embed.description += f"\n\nYou've cleared the dungeon! Balance: **{balance}** {currency}."
         await _edit_response(interaction, embed=embed, attachments=[], view=None)
-        return
-
-    embed.description += "\n\nRetreat with your loot, or push deeper for a tougher fight and better rewards?"
-    view = RoomResultView(session, await _solo_heal_items(session))
-    await _edit_response(interaction, embed=embed, attachments=[], view=view)
+    else:
+        embed.description += "\n\nRetreat with your loot, or push deeper for a tougher fight and better rewards?"
+        view = RoomResultView(session, await _solo_heal_items(session))
+        await _edit_response(interaction, embed=embed, attachments=[], view=view)
+    await _award_room_achievement(
+        interaction.followup.send, session.guild_id, room, [(session.user_id, session.display_name)],
+    )
 
 
 # --- Party combat ---------------------------------------------------------------------------
@@ -5573,11 +5587,16 @@ async def _present_party_room_result(
         _cleanup(session)
         embed.description += "\n\nThe party has cleared the dungeon!\n" + "\n".join(payouts)
         await _send_party_update(interaction, session, embed, None, None)
-        return
-
-    embed.description += "\n\nThe party leader decides: retreat with the loot so far, or push deeper?"
-    view = PartyRoomResultView(session)
-    await _send_party_update(interaction, session, embed, None, view)
+    else:
+        embed.description += "\n\nThe party leader decides: retreat with the loot so far, or push deeper?"
+        view = PartyRoomResultView(session)
+        await _send_party_update(interaction, session, embed, None, view)
+    if room.get("achievement_kind"):
+        # interaction may be None (a timeout-skipped turn's DoT tick), so post to the channel.
+        channel = session.message.channel if session.message is not None else interaction.channel
+        await _award_room_achievement(
+            channel.send, session.guild_id, room, [(m.user_id, m.label) for m in session.members],
+        )
 
 
 def _party_size_cap(delve: dict) -> int:
@@ -6609,17 +6628,25 @@ async def build_mode_choice_display(
 
 
 async def _full_moon_ambush(guild_id: int, user_id: int, delve: dict, all_in_tier: int = 0) -> dict:
-    """The delve that actually starts: usually `delve`, but on a full moon an Abomination (Curse at
-    necromancy.ALPHA_CURSE) has necromancy.ALPHA_CHANCE of getting Da Alpha's delve instead. Called
+    """The delve that actually starts: usually `delve`, but on a full moon anyone Tainted or worse
+    has necromancy.alpha_chance(curse) of getting Da Alpha's delve instead. Called
     after energy is spent, so the swap costs what the original would have. Raids and All In runs
-    are never swapped."""
+    are never swapped. Wearing his Collar (necromancy.ALPHA_COLLAR_ITEM) gets the tamed scene
+    delve instead of the fight, when that delve exists."""
     alpha = dungeon.DELVES.get(necromancy.ALPHA_DELVE_ID)
-    if alpha is None or delve.get("raid") or delve is alpha or all_in_tier:
+    tamed = dungeon.DELVES.get(necromancy.ALPHA_TAMED_DELVE_ID)
+    if alpha is None or delve.get("raid") or delve in (alpha, tamed) or all_in_tier:
         return delve
-    if moon.current_phase()[0] != "full_moon" or random.random() >= necromancy.ALPHA_CHANCE:
+    if moon.current_phase()[0] != "full_moon":
         return delve
     curse = await asyncio.to_thread(db.get_flag, guild_id, user_id, necromancy.CURSE_FLAG)
-    return alpha if curse >= necromancy.ALPHA_CURSE else delve
+    if random.random() >= necromancy.alpha_chance(curse):
+        return delve
+    if tamed is not None:
+        equipped = await asyncio.to_thread(db.get_equipped_items, guild_id, user_id)
+        if any(item_id.split("@")[0] == necromancy.ALPHA_COLLAR_ITEM for item_id in equipped.values()):
+            return tamed
+    return alpha
 
 
 async def _new_delve_session(

@@ -1811,5 +1811,47 @@
       }
     ],
     "flavor": "Members eat free. Every hit stamps the card, and every stamp pays out in Nerve."
+  },
+  {
+    "id": "alphas_collar",
+    "name": "The Collar",
+    "slot": "trinket",
+    "rarity": "legendary",
+    "intended_level": 45,
+    "base_value": 8000,
+    "effects": [
+      {
+        "type": "hp_buff",
+        "trigger": "constant",
+        "value": 15
+      },
+      {
+        "type": "atk_buff",
+        "trigger": "constant",
+        "value": 15
+      },
+      {
+        "type": "spatk_buff",
+        "trigger": "constant",
+        "value": 15
+      },
+      {
+        "type": "def_buff",
+        "trigger": "constant",
+        "value": 10
+      },
+      {
+        "type": "speed_buff",
+        "trigger": "constant",
+        "value": 6
+      },
+      {
+        "type": "heal_fraction",
+        "trigger": "on_hit",
+        "chance": 0.15,
+        "value": 0.1
+      }
+    ],
+    "flavor": "Worn leather, a little warm. It has a tag. The tag says KITTEN.\n\nWear it on a full moon and he won't fight you. He'll do something else entirely."
   }
 ]

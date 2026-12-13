@@ -311,6 +311,11 @@ CONTENT_TYPES = {
                         "just label a monster you've already hand-tuned.",
             },
             {
+                "name": "loot_message", "type": "text", "required": False, "group": "Flavor Text",
+                "hint": "optional -- replaces the \"You find **{loot}** {currency}.\" line when this monster "
+                        "drops its gold. Use {loot} and {currency} where the amount and currency name go.",
+            },
+            {
                 "name": "mirror_hits_to_kill", "type": "float", "required": False, "min": 0, "group": "Mirror",
                 "hint": "optional -- set this to make the monster scale itself to whoever it's fighting "
                         "(their level, gear and housing), checked when the fight starts. Its HP becomes this "
@@ -1378,6 +1383,11 @@ CONTENT_TYPES = {
                 "name": "visible_trigger", "type": "trigger", "required": False,
                 "hint": "optional -- if set, this NPC is only present in their room once this "
                         "condition holds (e.g. quest_complete). Absent means always present.",
+            },
+            {
+                "name": "hidden_trigger", "type": "trigger", "required": False,
+                "hint": "optional -- the reverse: while this holds, the NPC is gone even if "
+                        "visible_trigger holds. Pair the two for \"only when A and not B\".",
             },
             {
                 "name": "sprite_path", "type": "image", "required": False, "subdir": "npcs",

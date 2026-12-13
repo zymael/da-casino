@@ -351,6 +351,14 @@ def _load_monsters(path: str = _MONSTERS_PATH) -> dict[str, dict]:
             not isinstance(entry["sprite_scale"], (int, float)) or entry["sprite_scale"] <= 0
         ):
             raise ValueError(f"dungeon_monsters.json: monster {entry_id!r} sprite_scale must be a positive number")
+        if "loot_message" in entry:
+            try:
+                entry["loot_message"].format(loot=1, currency="x")
+            except (AttributeError, KeyError, IndexError, ValueError) as e:
+                raise ValueError(
+                    f"dungeon_monsters.json: monster {entry_id!r} loot_message must be text using only "
+                    f"{{loot}} and {{currency}} ({e})"
+                ) from None
         for field in ("mirror_hits_to_kill", *MIRROR_DEFAULTS):
             if field in entry and (
                 isinstance(entry[field], bool) or not isinstance(entry[field], (int, float)) or entry[field] < 0
@@ -404,7 +412,9 @@ def roll_drops(monster: dict, chance_mult: float = 1.0) -> list[dict]:
 #
 # Two room types:
 #   "combat": {"id", "type": "combat", "monster_groups": [{"monsters": [...], "chance"?}, ...],
-#              "background_path"?, "next"?, "prompt"?}
+#              "background_path"?, "next"?, "prompt"?, "achievement_kind"?}
+#     achievement_kind (optional) is awarded to every fighter, party members included, when the
+#     room's fight is won (dungeon_view._award_room_achievement).
 #     monster_groups is a list of possible monster groups for this room -- one group ("monsters", a
 #     list of monster ids, all of which spawn together) is picked each visit via a weighted random
 #     choice, see pick_monster_group. "chance" is the exact same relative-weight convention a
@@ -490,7 +500,7 @@ _REQUIRED_ROOM_FIELDS_BY_TYPE = {
     "combat": {"monster_groups"}, "choice": {"prompt", "actions"}, "roulette": {"prompt", "hit_hp_delta"},
 }
 _OPTIONAL_ROOM_FIELDS_BY_TYPE = {
-    "combat": {"background_path", "next", "prompt"}, "choice": {"background_path"},
+    "combat": {"background_path", "next", "prompt", "achievement_kind"}, "choice": {"background_path"},
     "roulette": {"background_path", "next"},
 }
 
@@ -653,6 +663,11 @@ def _load_delves(path: str = _DELVES_PATH) -> dict[str, dict]:
             if unknown_room:
                 raise ValueError(
                     f"dungeon_delves.json: delve {entry_id!r} room {room_id!r} has unknown field(s): {sorted(unknown_room)}"
+                )
+            if "achievement_kind" in room and room["achievement_kind"] not in achievements.BY_KIND:
+                raise ValueError(
+                    f"dungeon_delves.json: delve {entry_id!r} room {room_id!r} references unknown achievement "
+                    f"{room['achievement_kind']!r}"
                 )
 
         if entry["start_room"] not in room_ids:

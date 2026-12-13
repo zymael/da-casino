@@ -1403,10 +1403,36 @@
             "fork": false
           }
         ],
-        "background_path": "assets/dungeon/backgrounds/da_alpha.png"
+        "background_path": "assets/dungeon/backgrounds/da_alpha.png",
+        "achievement_kind": "bad_kitten"
       }
     ],
     "start_room": "Da Alpha",
+    "background_path": "assets/dungeon/backgrounds/da_alpha.png"
+  },
+  {
+    "id": "da_alpha_tamed",
+    "name": "The Full Moon",
+    "active": false,
+    "raid": false,
+    "flavor": "You were going somewhere else. You are not going there anymore.",
+    "rooms": [
+      {
+        "id": "Moonlit Pasture",
+        "type": "choice",
+        "prompt": "The pasture again. The moon is too big again. The horses back into the far corner again.\n\nHe steps out of the trees, already growling, and stops. He sniffs once. Twice. His ears go flat, then very much not flat.\n\n\"...Kit...ten.\"\n\nHe hooks one claw under the collar and tugs you closer. Gently. He's never once been gentle.\n\nWhat happens next is between you, him, and the moon. The horses avert their eyes.",
+        "actions": [
+          {
+            "label": "...wow.",
+            "on_success": {
+              "message": "*You wake up in the pasture at dawn, alone, hat-shaped dent in the grass beside you. The collar is still warm.*"
+            }
+          }
+        ],
+        "background_path": "assets/dungeon/backgrounds/da_alpha.png"
+      }
+    ],
+    "start_room": "Moonlit Pasture",
     "background_path": "assets/dungeon/backgrounds/da_alpha.png"
   }
 ]

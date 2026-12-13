@@ -275,7 +275,7 @@ _TRIGGER_PARAMS_BY_TYPE = {
 # panel. Named _DELVE_ROOM_FIELDS_BY_TYPE (not just "room") to stay clearly distinct from rooms.py's
 # unrelated casino-hub room concept _ROOM_COMMAND_KINDS mirrors above.
 _DELVE_ROOM_FIELDS_BY_TYPE = {
-    "combat": ["groups", "prompt"], "choice": ["prompt", "actions"], "roulette": ["prompt", "hit_hp_delta"],
+    "combat": ["groups", "prompt", "achievement"], "choice": ["prompt", "actions"], "roulette": ["prompt", "hit_hp_delta"],
 }
 
 # Mirrors rooms.py's own _COMMAND_KINDS -- fixed regardless of content, same footing as
@@ -3162,6 +3162,11 @@ def _render_room_detail_panel(prefix: str, room: dict) -> str:
     action_template_html = _render_action_row(f"{actions_container}_ROWIDX", {})
     actions_repeatable = _render_repeatable(actions_container, action_rows_html, action_template_html, "+ Add action")
 
+    room_achievement_options = "".join(
+        f'<option value="{a["kind"]}"{" selected" if a["kind"] == room.get("achievement_kind") else ""}>'
+        f'{html.escape(a["name"])} ({a["kind"]})</option>'
+        for a in [{"kind": "", "name": "(none)"}] + achievements.ACHIEVEMENTS
+    )
     image_html = _render_image_input(
         f"{prefix}_background_path", "background (optional -- falls back to the delve's own)",
         room.get("background_path"),
@@ -3195,6 +3200,10 @@ def _render_room_detail_panel(prefix: str, room: dict) -> str:
         f'of the monster\'s own flavor text, to introduce the room itself before the fight '
         f'starts.</small>'
         f'<textarea name="{prefix}_prompt">{html.escape(room.get("prompt", ""))}</textarea></label></div>'
+        f'<div data-room-field="achievement"><label>achievement (optional)'
+        f'<small class="field-hint">Awarded to everyone who wins this room\'s fight, every party '
+        f'member included.</small><select name="{prefix}_achievement_kind">{room_achievement_options}'
+        f'</select></label></div>'
         f'<div data-room-field="actions"><label>actions<small class="field-hint">Each action gets '
         f'its own arrow on the canvas -- two or more actions already fork the path by player '
         f'choice alone, with no check needed.</small></label>{actions_repeatable}</div>'
@@ -4729,6 +4738,9 @@ def _parse_delve_flowchart(form: dict, entry_id_for_upload: str, existing_entry:
             prompt = form.get(f"{p}_prompt", "").strip()
             if prompt:
                 room["prompt"] = prompt
+            room_achievement = form.get(f"{p}_achievement_kind", "").strip()
+            if room_achievement:
+                room["achievement_kind"] = room_achievement
         elif room_type == "roulette":
             next_room = form.get(f"{p}_next", "").strip()
             if next_room:

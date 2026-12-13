@@ -14,7 +14,9 @@ loops over quests.npcs_present_in_room(room_id) uniformly rather than hardcoding
 adds a button for. An NPC's optional "visible_trigger" (same condition vocabulary as a quest's own
 triggers -- quests.TRIGGER_SCHEMAS) additionally gates whether they're currently present at all
 (e.g. the Greasy Princess only after mondor_goblin_chieftain is complete) -- absent means always
-present in their room. This module can't validate visible_trigger's contents itself (that needs
+present in their room. An optional "hidden_trigger" is the reverse: while it holds, the NPC is gone
+even if visible_trigger holds. Together they express "A and not B" without a compound trigger
+type (the admin panel's trigger rows are flat). This module can't validate visible_trigger's contents itself (that needs
 quests.TRIGGER_SCHEMAS/_validate_trigger, and quests.py already imports this module -- the reverse
 would be circular), so quests.py cross-validates every NPC's visible_trigger right after loading
 both registries; see the bottom of quests.py.
@@ -79,9 +81,10 @@ def _load_npcs(path: str = _NPCS_PATH) -> dict[str, dict]:
         greet_achievement = entry.get("greet_achievement")
         if greet_achievement and greet_achievement not in achievement_kinds:
             raise ValueError(f"npcs.json: npc {npc_id!r} has unknown greet_achievement {greet_achievement!r}")
-        visible_trigger = entry.get("visible_trigger")
-        if visible_trigger is not None and not (isinstance(visible_trigger, dict) and "type" in visible_trigger):
-            raise ValueError(f"npcs.json: npc {npc_id!r} has a malformed visible_trigger")
+        for trigger_field in ("visible_trigger", "hidden_trigger"):
+            trigger = entry.get(trigger_field)
+            if trigger is not None and not (isinstance(trigger, dict) and "type" in trigger):
+                raise ValueError(f"npcs.json: npc {npc_id!r} has a malformed {trigger_field}")
         shop = entry.get("shop")
         if shop is not None:
             if not isinstance(shop, list) or not shop:

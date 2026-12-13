@@ -721,9 +721,9 @@ validate_monster_drop_quest_items()
 # kind itself (dungeon.py is safely importable from there) but can't check this one without
 # importing this module back, so it's checked here too, right alongside visible_trigger.
 for _npc in npcs.NPCS.values():
-    _npc_trigger = _npc.get("visible_trigger")
-    if _npc_trigger is not None:
-        _validate_trigger(_npc_trigger, f"npcs.json: npc {_npc['id']!r} visible_trigger")
+    for _field in ("visible_trigger", "hidden_trigger"):
+        if _npc.get(_field) is not None:
+            _validate_trigger(_npc[_field], f"npcs.json: npc {_npc['id']!r} {_field}")
     for _i, _shop_entry in enumerate(_npc.get("shop") or []):
         if _shop_entry["kind"] == "quest_item" and _shop_entry["item_id"] not in QUEST_ITEMS:
             raise ValueError(
@@ -736,8 +736,12 @@ def validate_npc_poker_triggers(npcs_by_id: dict | None = None):
     """An NPC's optional "poker_trigger" decides when they'll sit at a Hold'em table (e.g. Kel only
     off the full moon, Da Alpha only on it). Checked here for the visible_trigger reason above, at
     import and again on every admin save of npcs.json. Counted types are rejected: there's no quest
-    stage to scope their counter to."""
+    stage to scope their counter to. Also re-checks visible_trigger/hidden_trigger, so an admin
+    save can't slip a bad one past the import-time check."""
     for npc in (npcs_by_id if npcs_by_id is not None else npcs.NPCS).values():
+        for field in ("visible_trigger", "hidden_trigger"):  # import-time check above; this is admin save
+            if npc.get(field) is not None:
+                _validate_trigger(npc[field], f"npcs.json: npc {npc['id']!r} {field}")
         trigger = npc.get("poker_trigger")
         if trigger is None:
             continue
@@ -864,8 +868,9 @@ validate_recipe_quest_items(dungeon.RECIPES)
 
 
 async def npcs_present_in_room(guild_id: int, user_id: int, room_id: str) -> list[str]:
-    """Every npcs.json id whose "room" matches `room_id` and whose optional "visible_trigger" (if
-    any) is currently satisfied for this player. This is the generic "which NPCs does this room's
+    """Every npcs.json id whose "room" matches `room_id`, whose optional "visible_trigger" (if
+    any) is currently satisfied for this player, and whose optional "hidden_trigger" isn't. This
+    is the generic "which NPCs does this room's
     view actually add a TalkToNpcButton for" list every hub's view-building function loops over
     uniformly -- which NPCs live where (and when) is npcs.json data, not a per-hub Python
     decision."""
@@ -874,8 +879,12 @@ async def npcs_present_in_room(guild_id: int, user_id: int, room_id: str) -> lis
         if npc.get("room") != room_id:
             continue
         trigger = npc.get("visible_trigger")
-        if trigger is None or await trigger_satisfied(guild_id, user_id, trigger):
-            present.append(npc_id)
+        if trigger is not None and not await trigger_satisfied(guild_id, user_id, trigger):
+            continue
+        hidden = npc.get("hidden_trigger")
+        if hidden is not None and await trigger_satisfied(guild_id, user_id, hidden):
+            continue
+        present.append(npc_id)
     return present
 
 
