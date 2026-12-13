@@ -58,5 +58,29 @@
     "name": "Ancient Ectoglue",
     "emoji": "💀",
     "description": "Rendered from a horse so old it remembers the first race. The jar rattles at night. Something in there is still trying to finish."
+  },
+  {
+    "id": "sauce_stained_page_1",
+    "name": "Sauce-Stained Page (I)",
+    "emoji": "\ud83d\udcdc",
+    "description": "A menu page torn along the fold. Under the daily specials, someone has written in marinara:\n\n*Before the first oven there was the Crust, and the Crust was hungry.*"
+  },
+  {
+    "id": "sauce_stained_page_2",
+    "name": "Sauce-Stained Page (II)",
+    "emoji": "\ud83d\udcdc",
+    "description": "Floury, and stuck to itself in places. The writing is pressed into the paper like a thumbprint into dough:\n\n*It rose in the dark beneath the counter. It was kneaded, and it did not stay down.*"
+  },
+  {
+    "id": "sauce_stained_page_3",
+    "name": "Sauce-Stained Page (III)",
+    "emoji": "\ud83d\udcdc",
+    "description": "A page from the Shift Manager's binder, between the mopping rota and a write-up for an employee named only as THE KID. Circled three times:\n\n*Those who bear the ring shall be served first. Those who do not shall be served.*"
+  },
+  {
+    "id": "sauce_stained_page_4",
+    "name": "Sauce-Stained Page (IV)",
+    "emoji": "\ud83d\udcdc",
+    "description": "Glossy cardstock, the back of a birthday party coupon. Expired 1987. Someone has written over the fine print:\n\n*When the marquee goes dark, the Threshold opens, and the order is up.*"
   }
 ]

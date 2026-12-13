@@ -114,6 +114,7 @@
     "unsmashable_message": "Vic gets one look at the tentacles and backs away from the counter. \"Nah. That thing's still cookin'.\"",
     "station": "oven",
     "use_label": "Pat",
-    "use_message": "You pat the Necrognamicrumb. It's warm, and slightly damp, and something behind the oven door pats you back.\n\nA tentacle of pure marinara presses gently against your forehead and leaves a ring behind. It does not wash off.\n\nYou have been given the **ELDER MARK OF TOMATHULU**."
+    "use_message": "You pat the Necrognamicrumb. It's warm, and slightly damp, and something behind the oven door pats you back.\n\nA tentacle of pure marinara presses gently against your forehead and leaves a ring behind. It does not wash off.\n\nYou have been given the **ELDER MARK OF TOMATHULU**.",
+    "use_flag": "mark:tomathulu"
   }
 ]

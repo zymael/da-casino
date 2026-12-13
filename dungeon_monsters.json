@@ -1197,6 +1197,12 @@
         "kind": "material",
         "item_id": "pizza_token",
         "chance": 0.5
+      },
+      {
+        "kind": "quest_item",
+        "item_id": "sauce_stained_page_1",
+        "chance": 0.08,
+        "once": true
       }
     ],
     "skills": [
@@ -1252,6 +1258,12 @@
         "kind": "material",
         "item_id": "pizza_token",
         "chance": 0.4
+      },
+      {
+        "kind": "quest_item",
+        "item_id": "sauce_stained_page_2",
+        "chance": 0.08,
+        "once": true
       }
     ],
     "skills": [
@@ -1311,6 +1323,12 @@
         "kind": "material",
         "item_id": "pizza_token",
         "chance": 0.6
+      },
+      {
+        "kind": "quest_item",
+        "item_id": "sauce_stained_page_3",
+        "chance": 0.2,
+        "once": true
       }
     ],
     "skills": [
@@ -1402,6 +1420,12 @@
         "kind": "equipment",
         "item_id": "da_big_cheeze_hide",
         "chance": 0.2
+      },
+      {
+        "kind": "quest_item",
+        "item_id": "sauce_stained_page_4",
+        "chance": 0.25,
+        "once": true
       }
     ],
     "attack_chance": 1,

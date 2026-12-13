@@ -1269,8 +1269,13 @@ CONTENT_TYPES = {
             {
                 "name": "use_message", "type": "text", "required": False, "group": "Use",
                 "hint": "optional -- the ephemeral message shown when a player presses this item's "
-                        "use_label button. Required together with use_label; no other effect happens "
-                        "yet.",
+                        "use_label button. Required together with use_label.",
+            },
+            {
+                "name": "use_flag", "type": "str", "required": False, "group": "Use",
+                "hint": "optional -- a flag key (e.g. 'mark:tomathulu') bumped by 1 for the player "
+                        "every time they press the use button. Check it anywhere with a "
+                        "flag_at_least trigger (NPC visible_trigger, quest start). Needs use_label.",
             },
         ],
     },

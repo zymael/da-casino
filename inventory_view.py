@@ -358,17 +358,20 @@ class UseConsumableButton(discord.ui.Button):
 
 class UseHousingItemButton(discord.ui.Button):
     """Shown for any owned housing item with a use_label set (see housing.py's "usable by field
-    presence" comment) -- just sends its use_message ephemerally, no game-state change. Doesn't
-    edit/rebuild the inventory display afterward the way UseConsumableButton does, since nothing
-    about the item or its owner's state actually changed."""
+    presence" comment) -- sends its use_message ephemerally and, if the item has a use_flag, bumps
+    that flag by 1 for the presser (no other state change). Doesn't edit/rebuild the inventory
+    display afterward the way UseConsumableButton does, since nothing shown there changed."""
 
     def __init__(self, item_id: str, item: dict, row: int):
         self.use_message = item["use_message"]
+        self.use_flag = item.get("use_flag")
         super().__init__(
             label=f"{item['emoji']} {item['use_label']} {item['name']}"[:80], style=discord.ButtonStyle.secondary, row=row
         )
 
     async def callback(self, interaction: discord.Interaction):
+        if self.use_flag and interaction.guild_id is not None:
+            await asyncio.to_thread(db.increment_flag, interaction.guild_id, interaction.user.id, self.use_flag)
         await interaction.response.send_message(self.use_message, ephemeral=True)
 
 

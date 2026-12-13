@@ -319,5 +319,18 @@
     "poker_lines_allin": "*Every arm pushes chips into the pot at once.* GRAZZLEMOK!",
     "poker_lines_win": "Hahahsnorbl! Fneh fneh!\n*The statue does a little dance. Statues should not dance.*",
     "poker_lines_lose": "*Gibberish that is clearly swearing.*\n*The statue crumbles slightly.*"
+  },
+  {
+    "id": "delivery_kid",
+    "name": "The Delivery Kid",
+    "room": "pizza_palace",
+    "greet_message": "*A kid in a faded Big Cheeze cap leans against the marquee pole with a pizza box in both hands. The box is breathing. The kid looks at the sauce ring on your forehead and nods, like you're late.*\n\nYou've got the mark. Good. Most people who pat it just get marinara on their hands.\n\nNo tip. I never take a tip. I'm saving up.\n\n*The box shifts. Something inside hums a few bars of Happy Birthday, slightly wrong.*\n\nNot yet. Come back when the oven is hungry.",
+    "visible_trigger": {
+      "type": "flag_at_least",
+      "key": "mark:tomathulu",
+      "value": 1
+    },
+    "sprite_path": "assets/npcs/delivery_kid.png",
+    "buys_items": false
   }
 ]

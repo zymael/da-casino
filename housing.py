@@ -50,8 +50,10 @@ HOUSING_STATS = ("hp", "atk", "def", "spatk", "speed")
 # An item is "usable" (shows a button in !inventory) purely by having both use_label (the button's
 # text, e.g. "Rubbable") and use_message (what gets sent, ephemerally, when it's pressed) set --
 # checked generically by field presence, never by item id, same pattern as smash.py's
-# unsmashable_message. No effect beyond the message itself right now; that's deliberate; a real
-# mechanic can read/branch on the same fields later without this shape changing.
+# unsmashable_message. The message itself is the only visible effect. An optional use_flag names a
+# db flag key that each press bumps by 1 for whoever pressed it, so any flag_at_least trigger (an
+# NPC's visible_trigger, a quest's start condition) can react to "has used this, N times" with no
+# further code -- e.g. patting the Necrognamicrumb sets mark:tomathulu.
 
 
 def _load_housing_items(path: str = _HOUSING_ITEMS_PATH) -> dict[str, dict]:
@@ -90,6 +92,15 @@ def _load_housing_items(path: str = _HOUSING_ITEMS_PATH) -> dict[str, dict]:
                 f"housing_items.json: item {entry_id!r} sets one of use_label/use_message without "
                 f"the other -- both are required together to make an item usable"
             )
+        use_flag = entry.get("use_flag")
+        if use_flag is not None:
+            if not isinstance(use_flag, str) or not use_flag.strip():
+                raise ValueError(f"housing_items.json: item {entry_id!r} use_flag must be a non-empty string")
+            if not entry.get("use_label"):
+                raise ValueError(
+                    f"housing_items.json: item {entry_id!r} sets use_flag but isn't usable "
+                    f"(needs use_label/use_message too)"
+                )
         items[entry_id] = entry
     return items
 
