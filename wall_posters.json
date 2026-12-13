@@ -7,7 +7,7 @@
     "y": 175,
     "height": 70,
     "angle": -4,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -18,7 +18,7 @@
     "y": 150,
     "height": 55,
     "angle": 6,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -29,7 +29,7 @@
     "y": 262,
     "height": 48,
     "angle": 3,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -40,7 +40,7 @@
     "y": 263,
     "height": 34,
     "angle": -2,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -51,7 +51,7 @@
     "y": 262,
     "height": 40,
     "angle": -5,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -62,7 +62,7 @@
     "y": 240,
     "height": 50,
     "angle": 3,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -73,7 +73,7 @@
     "y": 195,
     "height": 45,
     "angle": 5,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -84,7 +84,7 @@
     "y": 40,
     "height": 48,
     "angle": 2,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   },
   {
@@ -95,7 +95,7 @@
     "y": 175,
     "height": 50,
     "angle": 4,
-    "chance": 0.3,
+    "chance": 1.0,
     "enabled": true
   }
 ]
