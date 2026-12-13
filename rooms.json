@@ -390,7 +390,7 @@
       "key": "necro:curse",
       "value": 20
     },
-    "locked_message": "🫠 The Goo sees you through the window and goes completely rigid. Every pet in the store starts howling at once. The lock clicks shut, and something pink and quivering presses itself flat against the glass, watching you until you leave. She can smell what you've been doing at Greener Pastures.",
+    "locked_message": "🫠 The Goo sees you through the window and goes completely rigid. Every pet in the store starts howling at once. The lock clicks shut, and something pink and quivering presses itself flat against the glass, watching you until you leave. They can smell what you've been doing at Greener Pastures.",
     "exits": [
       {
         "room_id": "gnomish_night_market",
