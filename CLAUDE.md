@@ -110,6 +110,10 @@ spot on one room's wall (image, x/y/height/angle, `chance`, `enabled`). Each ena
 every room view and is drawn under the NPCs. Event art is switched off with `enabled`, not deleted.
 MILF flyers never go in Greener Pastures rooms (enemy territory).
 
+**A room can look different per player**: `alt_trigger` plus `alt_background_path` and/or
+`alt_description` replace the room's own while the trigger holds for the viewer (`rooms.look`), e.g.
+the Pizza Palace shows the rubble once you have `old_god_slain`. NPC dialogue uses the same background.
+
 **Monster drops can be quest items** (`"kind": "quest_item"`) that drop for anyone, quest or not —
 distinct from a quest's `turn_in_item` + `drop_monster`, which only drops while that stage is
 waiting on it (`quests.roll_item_drop`) and gets consumed on turn-in.

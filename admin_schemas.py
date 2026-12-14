@@ -1197,6 +1197,21 @@ CONTENT_TYPES = {
                         "The place to hint at what gets you in.",
             },
             {"name": "background_path", "type": "image", "required": True, "subdir": "rooms"},
+            {
+                "name": "alt_trigger", "type": "trigger", "required": False, "group": "Alternate Look",
+                "hint": "optional -- while this holds for the player viewing the room, the alternate "
+                        "background/description below replace the normal ones (e.g. the Pizza Palace "
+                        "in rubble once you've slain the Old God Pizza). Needs at least one of them.",
+            },
+            {
+                "name": "alt_background_path", "type": "image", "required": False, "subdir": "rooms",
+                "group": "Alternate Look",
+                "hint": "optional, needs an alternate trigger -- blank keeps the normal background.",
+            },
+            {
+                "name": "alt_description", "type": "text", "required": False, "group": "Alternate Look",
+                "hint": "optional, needs an alternate trigger -- blank keeps the normal description.",
+            },
             {"name": "exits", "type": "room_exits", "required": True},
             {"name": "commands", "type": "room_commands", "required": True},
         ],

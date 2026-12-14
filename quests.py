@@ -823,6 +823,12 @@ def validate_room_triggers(rooms_by_id: dict[str, dict] | None = None):
             _validate_trigger(unlock_trigger, context)
             if unlock_trigger["type"] in ("kill_monster", "craft_item"):
                 raise ValueError(f"{context}: {unlock_trigger['type']!r} can't gate a room (no quest to scope its counter to)")
+        alt_trigger = room.get("alt_trigger")
+        if alt_trigger is not None:
+            context = f"rooms.json: room {room['id']!r} alt_trigger"
+            _validate_trigger(alt_trigger, context)
+            if alt_trigger["type"] in ("kill_monster", "craft_item"):
+                raise ValueError(f"{context}: {alt_trigger['type']!r} can't change a room (no quest to scope its counter to)")
 
 
 validate_room_triggers()

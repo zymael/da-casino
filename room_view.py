@@ -75,7 +75,11 @@ async def build_room_display(
         )
     ]
 
-    filename = os.path.basename(room["background_path"])
+    alt_trigger = room.get("alt_trigger")
+    background_path, description = rooms.look(
+        room, alt_trigger is not None and await quests.trigger_satisfied(guild_id, user_id, alt_trigger),
+    )
+    filename = os.path.basename(background_path)
     sprite_paths = [
         npcs.NPCS[npc_id]["sprite_path"] for npc_id in present_npcs if npcs.NPCS[npc_id].get("sprite_path")
     ]
@@ -89,14 +93,14 @@ async def build_room_display(
         )
         haunted_by = random.choice(ghosts) if ghosts else None
     buf = await asyncio.to_thread(
-        npc_render.render_room_banner, room["background_path"], sprite_paths, irradiated,
+        npc_render.render_room_banner, background_path, sprite_paths, irradiated,
         necromancy.HAUNT_OVERLAY_PATH if haunted_by else None, wall_posters.pick(room_id),
     )
     file = discord.File(buf, filename=filename)
 
     embed = discord.Embed(title=room["name"], color=discord.Color.blurple())
-    if room.get("description"):
-        embed.description = room["description"]
+    if description:
+        embed.description = description
     embed.set_image(url=f"attachment://{filename}")
     if haunted_by:
         embed.set_footer(text=necromancy.HAUNT_ROOM_LINE.format(name=haunted_by))
@@ -106,7 +110,7 @@ async def build_room_display(
         for name, value, inline in await specialization.extra_embed_fields(guild_id, user_id):
             embed.add_field(name=name, value=value, inline=inline)
 
-    view = RoomView(guild_id, user_id, room_id, present_npcs, session, visible_exits)
+    view = RoomView(guild_id, user_id, room_id, present_npcs, session, visible_exits, background_path)
     return embed, view, file
 
 
@@ -144,7 +148,7 @@ class RoomView(discord.ui.View):
 
     def __init__(
         self, guild_id: int, user_id: int, room_id: str, present_npcs: list[str],
-        session: hub_ui.HubSession, visible_exits: list[dict],
+        session: hub_ui.HubSession, visible_exits: list[dict], background_path: str | None = None,
     ):
         super().__init__(timeout=300)
         self.guild_id = guild_id
@@ -180,7 +184,7 @@ class RoomView(discord.ui.View):
 
         for npc_id in present_npcs:
             self._add(npc_view.TalkToNpcButton(
-                npc_id, room["background_path"], self._back_to_room, row=0,
+                npc_id, background_path or room["background_path"], self._back_to_room, row=0,
                 label=npcs.NPCS[npc_id].get("talk_label"),
             ))
             if npcs.NPCS[npc_id].get("shop"):

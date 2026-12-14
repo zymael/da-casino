@@ -32,6 +32,11 @@ is just editing this trigger in the admin panel. Validated by quests.validate_ro
 A locked room may also set "locked_message": then its exits stay visible while locked, and clicking
 one shows that message (privately) instead of moving -- the place to hint at what unlocks it. The
 room's feature commands show the same message when typed (see locked_message() below).
+
+A room can also change how it looks per player: "alt_trigger" plus "alt_background_path" and/or
+"alt_description". While the trigger holds for the viewer, those replace the room's own background
+and description (see look()) -- e.g. the Pizza Palace shows the rubble once you've slain the Old God
+Pizza. Like unlock_trigger, the trigger is validated by quests.validate_room_triggers, not here.
 """
 
 import json
@@ -96,6 +101,14 @@ def _load_rooms(path: str = _ROOMS_PATH) -> dict[str, dict]:
             raise ValueError(f"rooms.json: room {room_id!r} unlock_trigger must be a trigger object")
         if entry.get("locked_message") and entry.get("unlock_trigger") is None:
             raise ValueError(f"rooms.json: room {room_id!r} has a locked_message but no unlock_trigger to lock it")
+        has_alt = bool(entry.get("alt_background_path") or entry.get("alt_description"))
+        if entry.get("alt_trigger") is not None and not isinstance(entry["alt_trigger"], dict):
+            raise ValueError(f"rooms.json: room {room_id!r} alt_trigger must be a trigger object")
+        if has_alt != (entry.get("alt_trigger") is not None):
+            raise ValueError(
+                f"rooms.json: room {room_id!r} needs alt_trigger together with alt_background_path "
+                f"and/or alt_description"
+            )
         rooms_by_id[room_id] = entry
 
     # Second pass: an exit's room_id might reference a room defined later in the file.
@@ -109,6 +122,17 @@ def _load_rooms(path: str = _ROOMS_PATH) -> dict[str, dict]:
 
 
 ROOMS = _load_rooms()
+
+
+def look(room: dict, alt: bool) -> tuple[str, str | None]:
+    """(background_path, description) a player sees for this room -- its alt_* versions when `alt`
+    (the room's alt_trigger holds for them), falling back to the plain ones field by field."""
+    if alt:
+        return (
+            room.get("alt_background_path") or room["background_path"],
+            room.get("alt_description") or room.get("description"),
+        )
+    return room["background_path"], room.get("description")
 
 
 def locked_message(room_id: str, default: str = "That way is closed to you.") -> str:
